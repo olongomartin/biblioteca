@@ -1,11 +1,7 @@
 """Pruebas de Mi biblioteca:  pip install pytest playwright pillow && playwright install chromium && pytest -q tests"""
-import functools, http.server, json, threading
-from pathlib import Path
-import pytest
+import json
 from PIL import Image, ImageDraw, ImageFilter
-from playwright.sync_api import sync_playwright
 
-RAIZ = Path(__file__).parent.parent
 PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 VIEJOS = [
     dict(id="seed-nemo", titulo="Nemo", autor="Gonzalo Hidalgo Bayal", generos=["Novela"], temas=["silencio"], estado="leyendo", valoracion=0, isbn="978-84-9066-209-0", color="#123456", portada=PNG, paginas=288, added=2),
@@ -26,41 +22,6 @@ def ean(cod, m=3, alto=160):
     return im.convert("RGB")
 
 
-class Mudo(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *a): pass
-
-
-@pytest.fixture(scope="session")
-def web():
-    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Mudo, directory=str(RAIZ)))
-    threading.Thread(target=s.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{s.server_port}/"
-    s.shutdown()
-
-
-@pytest.fixture(scope="session")
-def nav(tmp_path_factory):
-    v = tmp_path_factory.mktemp("v") / "c.mjpeg"
-    im = ean("9788490662090", 4); im.save(v, "JPEG", quality=85)
-    with sync_playwright() as p:
-        b = p.chromium.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", f"--use-file-for-fake-video-capture={v}"])
-        yield b
-        b.close()
-
-
-@pytest.fixture
-def ctx(nav):
-    c = nav.new_context(viewport=dict(width=390, height=844), has_touch=True, reduced_motion="reduce", permissions=["camera"])
-    c.errores = []
-    c.on("weberror", lambda e: c.errores.append(str(e.error)))
-    H = {"Access-Control-Allow-Origin": "*"}
-    c.route("https://www.googleapis.com/**", lambda r: r.fulfill(json=dict(items=[dict(volumeInfo=dict(title="Nemo", authors=["Gonzalo Hidalgo Bayal"], publisher="Tusquets", publishedDate="2016-02-02", pageCount=288, language="es", description="<p>Un hombre <b>calla</b>.</p>", industryIdentifiers=[dict(identifier="9788490662090")]))]), headers=H))
-    c.route("https://openlibrary.org/**", lambda r: r.fulfill(json={}, headers=H))
-    yield c
-    assert c.errores == []
-    c.close()
-
-
 def abre(ctx, web, viejos=None):
     p = ctx.new_page()
     if viejos is not None:
@@ -69,6 +30,16 @@ def abre(ctx, web, viejos=None):
     p.goto(web)
     p.wait_for_function("document.querySelector('#lista').children.length>0")
     return p
+
+
+def nuevo(p):
+    p.click("#addBtn"); p.click("[data-hacer=nuevo]")
+
+
+def listo(p):
+    """La app entera guardada en el dispositivo"""
+    p.evaluate("""async()=>{const s=navigator.serviceWorker,r=await s.ready;await new Promise(ok=>{s.addEventListener('message',e=>e.data.ready&&ok());s.startMessages&&s.startMessages();r.active.postMessage('check')})}""")
+    p.wait_for_function("navigator.serviceWorker.controller")
 
 
 def libros(p):
@@ -89,7 +60,7 @@ def test_vaciar_no_resucita_y_se_deshace(ctx, web):
     p = abre(ctx, web, VIEJOS); p.on("dialog", lambda d: d.accept())
     p.click("#menuBtn"); p.click("[data-hacer=vacia]"); p.wait_for_selector(".vacio")
     p.reload(); p.wait_for_selector(".vacio")
-    p.click(".vacio [data-hacer=importa]"); p.fill("#tJson", json.dumps(VIEJOS)); p.click("#bImp"); p.wait_for_selector(".ficha")
+    p.evaluate("importa()"); p.fill("#tJson", json.dumps(VIEJOS)); p.click("#bImp"); p.wait_for_selector(".ficha")
     p.click("#menuBtn"); p.click("[data-hacer=vacia]"); p.wait_for_selector(".vacio")
     p.click("#tostada button"); p.wait_for_selector(".ficha")
     assert p.evaluate("fotoDe('seed-nemo').then(b=>b.size)") > 0
@@ -113,7 +84,7 @@ def test_editar_conserva_color_y_foto(ctx, web):
 def test_cerrar_con_cambios_pregunta(ctx, web):
     p = abre(ctx, web, VIEJOS); dijo = []
     p.on("dialog", lambda d: (dijo.append(d.message), d.dismiss()))
-    p.click("#addBtn"); p.fill("#f_titulo", "A medias"); p.keyboard.press("Escape")
+    nuevo(p); p.fill("#f_titulo", "A medias"); p.keyboard.press("Escape")
     assert dijo and p.is_visible("#f_titulo")
 
 
@@ -124,15 +95,6 @@ def test_prestar_estado_y_eliminar(ctx, web):
     p.click(".cerrar"); p.click("[data-estado=prestado]"); assert p.locator(".ficha").count() == 1
     p.click("[data-abre=b-1]"); p.click("#edita"); p.click("#bBorra"); p.wait_for_function("books.length==1")
     p.click("#tostada button"); p.wait_for_function("books.length==2")
-
-
-def test_copia_ida_y_vuelta(ctx, web, tmp_path):
-    p = abre(ctx, web, VIEJOS); p.evaluate("navigator.canShare=undefined")
-    p.click("#menuBtn")
-    with p.expect_download() as d: p.click("[data-hacer=copia]")
-    f = tmp_path / "c.json"; d.value.save_as(f); j = json.loads(f.read_text("utf-8"))
-    assert len(j) == 2 and any(x["portada"] == PNG for x in j)
-    r = p.evaluate("t=>mete(leeJSON(t))", f.read_text("utf-8")); assert r == dict(nuevos=0, comp=0, igual=2)
 
 
 def test_importar_ids_repetidos_codigo_y_completar(ctx, web):
@@ -174,18 +136,18 @@ def test_escanear_con_camara(ctx, web):
 
 def test_sin_conexion(ctx, web):
     p = abre(ctx, web, VIEJOS)
-    p.evaluate("navigator.serviceWorker.ready"); p.wait_for_function("navigator.serviceWorker.controller")
+    listo(p)
     ctx.unroute_all(); ctx.set_offline(True)
     p.reload(); p.wait_for_selector(".ficha"); assert p.locator(".ficha").count() == 2
     assert p.is_visible("text=Sin conexión")
-    p.click("#addBtn"); p.fill("#f_titulo", "Sin red"); p.click("#bGuarda"); p.wait_for_function("books.length==3")
+    nuevo(p); p.fill("#f_titulo", "Sin red"); p.click("#bGuarda"); p.wait_for_function("books.length==3")
     p.reload(); p.wait_for_function("document.querySelectorAll('.ficha').length==3"); ctx.set_offline(False)
 
 
 def test_avisa_si_no_puede_guardar(ctx, web):
     p = abre(ctx, web, VIEJOS)
     p.evaluate("IDBObjectStore.prototype.put=()=>{throw new DOMException('x','QuotaExceededError')};0")
-    p.click("#addBtn"); p.fill("#f_titulo", "No cabe"); p.click("#bGuarda"); p.wait_for_selector(".aviso.mal", state="attached")
+    nuevo(p); p.fill("#f_titulo", "No cabe"); p.click("#bGuarda"); p.wait_for_selector(".aviso.mal", state="attached")
     assert p.is_visible("#f_titulo") and len(libros(p)) == 2
 
 

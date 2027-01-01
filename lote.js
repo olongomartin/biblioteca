@@ -1,0 +1,134 @@
+/* Alta rápida de libros en papel: muchas fotos con ayuda de una IA externa, o muchos códigos seguidos.
+   La app no se conecta a ninguna IA: prepara láminas numeradas y unas instrucciones, y lee la respuesta pegada.
+   El lote se guarda en el dispositivo (clave «:lote»), para poder salir a la otra app y volver. */
+const Lote=(()=>{
+'use strict';
+const MAX=60, CELDA=6;
+let L=null;
+const guardaL=()=>db?escribe((_,F)=>L?F.put(L,':lote'):F.delete(':lote')):Promise.resolve();
+const instrucciones=()=>{
+  const lomos=L.modo==='lomos', n=L.fotos.length, nums=L.fotos.map(f=>f.n);
+  return `Eres un catalogador de libros. ${lomos?`Te paso ${n===1?'1 foto':n+' fotos'} de estanterías. Lee los lomos, de izquierda a derecha y de arriba abajo, y dame un objeto por cada libro.`:`Te paso ${Math.ceil(n/CELDA)===1?'1 imagen':Math.ceil(n/CELDA)+' imágenes'} con ${n===1?'1 portada':n+' portadas'}. Cada portada lleva debajo su número, FOTO 1, FOTO 2… Dame un objeto por cada portada: ${nums.length===1?'la '+nums[0]:'de la '+nums[0]+' a la '+nums[nums.length-1]}.`}
+
+Devuelve SOLO un array JSON dentro de un bloque de código, sin más texto. Cada objeto, con este esquema exacto:
+
+{
+  "foto": ${nums[0]},
+  "titulo": "",
+  "autor": "",
+  "editorial": "",
+  "coleccion": "",
+  "anio": null,
+  "paginas": null,
+  "idioma": "",
+  "generos": [],
+  "temas": [],
+  "sinopsis": "",
+  "isbn": ""
+}
+
+Reglas:
+- "foto": ${lomos?'el número de orden de la foto en la que sale el libro (la primera es la 1).':'el número escrito debajo de la portada. Es imprescindible y no se puede cambiar.'}
+- Escribe título y autor como se leen, sin todo mayúsculas. Autor: nombre y apellidos.
+- Si no sabes algo con seguridad, déjalo en null o "". No inventes año, páginas ni ISBN.
+- "generos": 1 o 2 de esta lista si encajan: ${[...new Set([...Object.keys(COLOR),'Historia','Biografía','Infantil','Cómic','Ciencia','Viajes','Arte','Cocina',...todosGeneros()])].slice(0,30).join(', ')}.
+- "temas": de 1 a 3. "sinopsis": 2 frases, solo si conoces el libro.
+- ${lomos?'Si no puedes leer un lomo, no lo incluyas.':'Si no puedes leer una portada, inclúyela con su número y el título vacío.'}
+- No dejes ninguno fuera. Si la respuesta es larga, sigue hasta el final.`;
+};
+/* Láminas: seis portadas por imagen, grandes y con su número debajo */
+async function laminas(){
+  const sal=[], abre=b=>new Promise((ok,mal)=>{const u=URL.createObjectURL(b),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=mal;i.src=u});
+  if(L.modo==='lomos')return L.fotos.map(f=>new File([f.blob],`estanteria-${String(f.n).padStart(2,'0')}.jpg`,{type:'image/jpeg'}));
+  for(let k=0;k<L.fotos.length;k+=CELDA){
+    const g=L.fotos.slice(k,k+CELDA),col=Math.min(3,g.length),fil=Math.ceil(g.length/3),W=520,H=700,T=64,c=document.createElement('canvas');c.width=col*W;c.height=fil*(H+T);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.textAlign='center';x.font='bold 44px Arial,sans-serif';
+    for(const [i,f] of g.entries()){const im=await abre(f.blob),e=Math.min((W-20)/im.width,(H-16)/im.height),w=im.width*e,h=im.height*e,X=(i%3)*W,Y=Math.floor(i/3)*(H+T);
+      x.drawImage(im,X+(W-w)/2,Y+8+(H-16-h)/2,w,h);x.fillStyle='#000';x.fillText('FOTO '+f.n,X+W/2,Y+H+44);x.strokeStyle='#999';x.strokeRect(X,Y,W,H+T)}
+    const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.88));c.width=0;sal.push(new File([b],`laminas-${String(k/CELDA+1).padStart(2,'0')}.jpg`,{type:'image/jpeg'}));
+  }
+  return sal;
+}
+async function abreLote(){if(!L&&db)try{L=await pide(db.transaction('fotos').objectStore('fotos').get(':lote'))||null}catch(e){}L?envia():elige()}
+function elige(){
+  let modo='portadas';
+  hoja(cab('Muchos libros con una IA','Con la que uses: ChatGPT, Claude, Gemini… La app no se conecta a ella')+`<div class="hoja-b">
+    <div class="bloque"><p>¿Qué vas a fotografiar?</p><div class="seg"><button data-m="portadas" aria-pressed="true">Portadas</button><button data-m="lomos" aria-pressed="false">Estanterías</button></div><p class="nota" id="nModo"></p></div>
+    <div class="campo"><label for="lSitio">Dónde están (se pone en todos)</label><input id="lSitio" placeholder="Salón, estante 2" autocomplete="off"></div>
+    <p class="nota" id="nLote" role="status"></p></div>
+    <div class="hoja-p"><button class="btn" data-hacer="importa">Ya tengo la respuesta</button><label class="btn pri fin">Elegir fotos<input type="file" id="fLote" accept="image/*" multiple hidden></label></div>`);
+  const nota=()=>$('#nModo').textContent=modo==='lomos'?'Una foto por balda, de cerca y de frente, que se lean los lomos. Es lo más rápido, pero entran sin portada.':'Una foto por libro, con la portada llenando la imagen. Hazlas todas seguidas con la cámara y elígelas aquí de golpe. Cada una será la portada de su libro.';nota();
+  $$('[data-m]').forEach(b=>b.onclick=()=>{modo=b.dataset.m;$$('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b));nota()});
+  $('#fLote').onchange=async e=>{
+    const fs=[...e.target.files].slice(0,modo==='lomos'?10:MAX), de=e.target.files.length, sitio=$('#lSitio').value.trim(), n=$('#nLote'), ok=[];let mal=0;e.target.value='';if(!fs.length)return;
+    let vivo=true;alCerrar=()=>{vivo=false};
+    for(const [i,f] of fs.entries()){n.textContent=`Preparando ${i+1} de ${fs.length}…`;try{ok.push({n:ok.length+1,blob:await reduce(f,modo==='lomos'?2000:700)})}catch(x){mal++}if(!vivo)return}
+    if(!ok.length){n.textContent='No se ha podido leer ninguna de esas fotos.';return}
+    L={modo,sitio,fotos:ok,t:Date.now()};try{await guardaL()}catch(x){/* sigue en memoria */}
+    envia();if(de>fs.length)di(`He cogido las ${fs.length} primeras. Haz otro lote con el resto.`);else if(mal)di(`${plural(mal,'foto no se ha podido leer','fotos no se han podido leer')}.`);
+  };
+}
+function envia(){
+  const n=L.fotos.length, lam=L.modo==='lomos'?n:Math.ceil(n/CELDA), tactil=matchMedia('(pointer:coarse)').matches;let fs=null;
+  hoja(cab(L.modo==='lomos'?plural(n,'foto de estantería','fotos de estanterías'):plural(n,'portada','portadas'),'Este lote se guarda: puedes salir y volver')+`<div class="hoja-b">
+    <div class="bloque"><h3>1. Copia las instrucciones</h3><p>Pégalas en un chat nuevo de tu IA.</p><button class="btn" id="lCopia">Copiar instrucciones</button></div>
+    <div class="bloque"><h3>2. Añade ${lam===1?'la imagen':'las '+lam+' imágenes'} al mismo chat</h3><p>${L.modo==='lomos'?'En este orden.':'Son tus portadas, numeradas y juntas de seis en seis.'}</p><button class="btn" id="lFotos" disabled>Preparando…</button></div>
+    <div class="bloque campo"><h3>3. Pega aquí su respuesta</h3><p>Entera, desde [ hasta ].</p><textarea id="lResp" spellcheck="false" aria-label="Respuesta de la IA"></textarea><p class="nota" id="nResp" role="status"></p></div></div>
+    <div class="hoja-p"><button class="btn peligro" id="lTira">Descartar lote</button><button class="btn pri fin" id="lLee">Revisar libros</button></div>`,{sucio:()=>!!$('#lResp').value.trim()});
+  $('#lCopia').onclick=()=>copiaTxt(instrucciones(),'Instrucciones copiadas');
+  const b=$('#lFotos');laminas().then(r=>{fs=r;if(!b.isConnected)return;b.disabled=false;b.textContent=(tactil?'Guardar o compartir ':'Descargar ')+(lam===1?'la imagen':'las '+lam+' imágenes')},()=>{b.textContent='No se han podido preparar'});
+  b.onclick=async()=>{
+    if(tactil&&navigator.canShare&&navigator.canShare({files:fs}))try{await navigator.share({files:fs});return}catch(e){if(e.name==='AbortError')return}
+    for(const f of fs){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);await new Promise(o=>setTimeout(o,250))}
+  };
+  $('#lTira').onclick=async()=>{if(!confirm('Se descartan las fotos de este lote. Los libros que ya añadiste no se tocan. ¿Seguir?'))return;L=null;await guardaL().catch(()=>{});cierra(true)};
+  $('#lLee').onclick=()=>{const t=$('#lResp').value, l=t.trim()&&leeJSON(t);if(!l){$('#nResp').textContent=t.trim()?'No encuentro libros ahí. Copia la respuesta entera. Si la IA la cortó, pídele que siga y pega las dos partes en una sola lista.':'Pega antes la respuesta de la IA.';return}revisa(l)};
+}
+/* Casa cada libro con su foto por el número. Si la IA no lo puso y salen tantos como fotos, por orden */
+function casa(l){
+  const num=r=>parseInt(String(r.foto==null?'':r.foto).replace(/\D+/g,''))||0, sin=l.every(r=>!num(r))&&l.length===L.fotos.length, visto=new Set();
+  return l.map((r,i)=>{const n=sin?L.fotos[i].n:num(r);let f=L.modo==='portadas'&&L.fotos.find(x=>x.n===n);if(f&&visto.has(n))f=null;if(f)visto.add(n);const {foto,portada,...q}=r;
+    return {r:{...q,estado:'porleer',ubicacion:r.ubicacion||L.sitio},f}});
+}
+function revisa(l){
+  const x=casa(l), falta=L.modo==='portadas'?L.fotos.filter(f=>!x.some(y=>y.f===f)):[], us=[];
+  const ya=new Map();books.forEach(b=>{ya.set(clave(b),b);const i=isbn13(b.isbn);if(i)ya.set(i,b)});
+  hoja(cab('Revisa antes de añadir','Corrige lo que haga falta. Lo demás puedes completarlo luego')+`<div class="hoja-b">
+    ${falta.length?`<p class="aviso">La IA no ha contestado a ${falta.length===1?'la foto '+falta[0].n:'las fotos '+falta.map(f=>f.n).join(', ')}. ${falta.length===1?'Se queda':'Se quedan'} en el lote para otro intento.</p>`:''}
+    <ul class="filas lote">${x.map((y,i)=>{const d=ya.get(isbn13(y.r.isbn))||ya.get(clave(normaliza(y.r)));let u='';if(y.f){u=URL.createObjectURL(y.f.blob);us.push(u)}
+      return `<li><input type="checkbox" data-i="${i}" ${d?'':'checked'} aria-label="Añadir ${esc(y.r.titulo||'este libro')}">${u?`<img src="${u}" alt="">`:'<span class="mini"></span>'}<span class="d"><input data-t="${i}" value="${esc(y.r.titulo||y.r.title)}" placeholder="Título" aria-label="Título"><input data-a="${i}" value="${esc(y.r.autor||y.r.author)}" placeholder="Autor" aria-label="Autor">${d?'<small>Ya lo tienes. Si lo marcas, se completa lo que le falte</small>':''}</span></li>`}).join('')}</ul></div>
+    <div class="hoja-p"><button class="btn" id="lAtras">Volver</button><button class="btn pri fin" id="lMete"></button></div>`,{alCerrar:()=>us.forEach(u=>URL.revokeObjectURL(u)),sucio:()=>true});
+  const on=()=>$$('#hoja [data-i]').filter(c=>c.checked).map(c=>+c.dataset.i), pie=()=>{const n=on().length;$('#lMete').textContent=n?`Añadir ${n}`:'Añadir';$('#lMete').disabled=!n};pie();
+  $('#hoja .lote').onchange=pie;$('#lAtras').onclick=()=>envia();
+  $('#lMete').onclick=async()=>{
+    const k=on(), sel=k.map(i=>({...x[i].r,title:'',author:'',titulo:$(`[data-t="${i}"]`).value.trim()||(x[i].f?`Sin título (foto ${x[i].f.n})`:'Sin título '+(i+1)),autor:$(`[data-a="${i}"]`).value.trim(),blob:x[i].f?x[i].f.blob:null}));$('#lMete').disabled=true;
+    try{const r=await mete(sel);
+      const quedan=L.modo==='portadas'?falta:[];if(quedan.length)L.fotos=quedan;else L=null;await guardaL().catch(()=>{});
+      cierra(true);pinta();persiste();di([r.nuevos&&plural(r.nuevos,'libro añadido','libros añadidos'),r.comp&&plural(r.comp,'completado','completados'),quedan.length&&plural(quedan.length,'foto pendiente','fotos pendientes')].filter(Boolean).join(', ')||'No había nada nuevo');
+    }catch(e){di('No se han podido guardar. Puede que falte espacio.');const b=$('#lMete');if(b)b.disabled=false}
+  };
+}
+
+/* ---------- Varios códigos seguidos ---------- */
+function serie(){
+  const M=new Map();let flujo=null,vivo=true,ult='';
+  hoja(cab('Escanear varios','Pasa los códigos uno tras otro. No hace falta esperar')+`<div class="hoja-b"><div class="visor" id="visor"><video id="vid" playsinline muted autoplay></video></div><p class="nota" id="nCam" role="status">Abriendo la cámara…</p>
+    <div class="campo"><label for="sSitio">Dónde están (se pone en todos)</label><input id="sSitio" placeholder="Salón, estante 2" autocomplete="off"></div><ul class="filas" id="sLista"></ul></div>
+    <div class="hoja-p"><label class="btn">Usar fotos<input type="file" id="fSerie" accept="image/*" multiple hidden></label><button class="btn pri fin" id="sGuarda" disabled>Guardar</button></div>`,
+    {sucio:()=>M.size>0,alCerrar:()=>{vivo=false;if(flujo)flujo.getTracks().forEach(t=>t.stop())}});
+  const nota=t=>{if(vivo)$('#nCam').textContent=t};
+  const lis=()=>{if(!vivo)return;const l=[...M].reverse();$('#sLista').innerHTML=l.map(([i,x])=>`<li><label>${x.d&&x.d.fotoBlob?`<img src="${x.u=x.u||URL.createObjectURL(x.d.fotoBlob)}" alt="">`:'<span class="mini"></span>'}<span class="d">${esc(x.d&&x.d.titulo||i)}<small>${esc(x.d&&x.d.titulo?x.d.autor:x.fin?'Sin datos. Se guarda con su ISBN para completarlo luego':'Buscando…')}</small></span></label><button class="btn" data-q="${i}" aria-label="Quitar ${esc(x.d&&x.d.titulo||i)}">Quitar</button></li>`).join('');
+    $('#sLista').querySelectorAll('li').forEach(x=>x.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px');$('#sGuarda').disabled=!M.size;$('#sGuarda').textContent=M.size?`Guardar ${M.size}`:'Guardar'};
+  /* De dos en dos, para no saturar los buscadores */
+  const cola=[];let yendo=0;const tira=()=>{while(yendo<2&&cola.length){const i=cola.shift(),x=M.get(i);if(!x)continue;yendo++;consulta(i).then(d=>{x.d=d&&!d.error?d:null}).catch(()=>{}).then(()=>{x.fin=true;yendo--;lis();tira()})}};
+  const pon=i=>{if(M.has(i)){if(ult!==i)nota('Ese ya está en la lista.');ult=i;return}ult=i;const y=buscaIsbn(i);if(y){nota(`Ya lo tienes: «${corto(y.titulo)}».`);return}
+    if(navigator.vibrate)navigator.vibrate(60);M.set(i,{fin:!navigator.onLine});nota(plural(M.size,'libro leído','libros leídos')+'. Siguiente.');if(navigator.onLine){cola.push(i);tira()}lis()};
+  $('#sLista').onclick=e=>{const q=e.target.dataset.q;if(q){M.delete(q);ult='';lis()}};
+  $('#fSerie').onchange=async e=>{const fs=[...e.target.files];e.target.value='';let no=0;for(const [k,f] of fs.entries()){nota(`Leyendo ${k+1} de ${fs.length}…`);const i=await leeFoto(f);if(!vivo)return;i?pon(i):no++}nota(no?`${plural(no,'foto sin código legible','fotos sin código legible')}.`:'Fotos leídas.')};
+  $('#sGuarda').onclick=async()=>{const sitio=$('#sSitio').value.trim();$('#sGuarda').disabled=true;
+    const l=[...M].map(([i,{d}])=>({titulo:`Libro ${i}`,idioma:'',...(d?{...d,fotoBlob:undefined,generos:[]}:{}),isbn:i,ubicacion:sitio,blob:d&&d.fotoBlob||null}));
+    try{const r=await mete(l);cierra(true);pinta();persiste();di(plural(r.nuevos,'libro añadido','libros añadidos'))}catch(e){di('No se han podido guardar. Puede que falte espacio.');$('#sGuarda').disabled=false}};
+  camara(s=>{flujo=s},()=>vivo,nota,pon);
+}
+return {abre:abreLote,serie,instrucciones,laminas,lote:()=>L,pon:x=>{L=x}};
+})();

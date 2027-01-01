@@ -1,0 +1,97 @@
+/* Lo que comparten las tres páginas: los dos almacenes, las fichas y las copias.
+   «biblioteca» guarda los libros en papel; «visor», los ficheros. Los nombres no se cambian: hay datos dentro. */
+const Datos=(()=>{
+'use strict';
+const ESTADOS={porleer:'Por leer',leyendo:'Leyendo',leido:'Leído'};
+const uid=()=>'b-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+const llano=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const plural=(n,a,b)=>n.toLocaleString('es')+' '+(n===1?a:b);
+const abre=(nombre,crea)=>new Promise((ok,mal)=>{
+  const r=indexedDB.open(nombre,1);r.onupgradeneeded=()=>crea(r.result);
+  r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();ok(r.result)};r.onerror=()=>mal(r.error);r.onblocked=()=>mal(new Error('bloqueada'));
+});
+const abrePapel=()=>abre('biblioteca',d=>{d.createObjectStore('libros',{keyPath:'id'});d.createObjectStore('fotos')});
+const abreVisor=()=>abre('visor',d=>{d.createObjectStore('meta',{keyPath:'id'});d.createObjectStore('data')});
+const pide=r=>new Promise((ok,mal)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>mal(r.error)});
+/* Una sola transacción por operación: o se guarda todo o nada */
+const tx=(db,alm,fn)=>new Promise((ok,mal)=>{const t=db.transaction(alm,'readwrite');t.oncomplete=()=>ok();t.onerror=t.onabort=()=>mal(t.error||new Error('sin guardar'));try{fn(...alm.map(a=>t.objectStore(a)))}catch(e){try{t.abort()}catch(x){}mal(e)}});
+const lee=(db,alm,k)=>pide(db.transaction(alm).objectStore(alm).get(k));
+const todos=(db,alm)=>pide(db.transaction(alm).objectStore(alm).getAll());
+
+const SEGURA=/^(https?:\/\/|data:image\/(jpeg|png|webp|gif);base64,)/i;
+const lista=v=>(Array.isArray(v)?v:v?String(v).split(','):[]).map(s=>String(s).trim()).filter(Boolean);
+const num=v=>parseInt(v)||null, txt=(...v)=>{const x=v.find(y=>y!=null&&y!=='');return x==null?'':String(x).trim()};
+/* Acepta los campos antiguos, los de la IA y variantes en inglés */
+function normaliza(r){
+  r=r&&typeof r==='object'?r:{};
+  const p=txt(r.portada,r.cover), added=Number(r.added)||Date.now(), d=r.digital;
+  return {
+    id:/^(b|seed)-[\w-]+$/.test(r.id)?r.id:uid(),
+    titulo:txt(r.titulo,r.title)||'(Sin título)',autor:txt(r.autor,r.author),editorial:txt(r.editorial,r.publisher),coleccion:txt(r.coleccion,r.collection),
+    anio:num(r.anio||r.year),paginas:num(r.paginas||r.pages),idioma:txt(r.idioma,r.language),
+    generos:lista(r.generos||r.genre),temas:lista(r.temas||r.tags),sinopsis:txt(r.sinopsis,r.synopsis),
+    estado:ESTADOS[r.estado]?r.estado:'porleer',valoracion:Math.max(0,Math.min(5,parseInt(r.valoracion||r.rating)||0)),
+    ubicacion:txt(r.ubicacion),isbn:txt(r.isbn),color:/^#[0-9a-f]{6}$/i.test(r.color)?r.color:'',
+    notas:txt(r.notas),prestado:txt(r.prestado),prestadoEl:/^\d{4}-\d\d-\d\d$/.test(r.prestadoEl)?r.prestadoEl:'',
+    digital:d&&typeof d.name==='string'&&d.size>0?{name:d.name.slice(0,250),size:+d.size}:null,
+    portada:SEGURA.test(p)?p:'',foto:!!r.foto,added,mod:Number(r.mod)||added
+  };
+}
+function deDataURL(u){const [c,d]=u.split(','),b=atob(d),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new Blob([a],{type:c.slice(5).split(';')[0]})}
+/* Separa la foto incrustada del resto de la ficha */
+function separa(r){
+  const libro=normaliza(r);let foto;libro.foto=false;
+  if(/^data:/i.test(libro.portada)){try{foto=deDataURL(libro.portada);libro.foto=true}catch(e){}libro.portada=''}
+  return {libro,foto};
+}
+const clave=b=>llano(b.titulo).replace(/[^a-z0-9]+/g,' ').trim()+'|'+llano(b.autor).replace(/[^a-z0-9]+/g,' ').trim();
+/* ISBN: todo a 13 cifras, comprobando la cifra de control */
+function isbn13(s){
+  s=String(s||'').toUpperCase().replace(/[^0-9X]/g,'');
+  const control=d=>(10-[...d].reduce((a,c,i)=>a+c*(i%2?3:1),0)%10)%10;
+  if(/^97[89]\d{10}$/.test(s))return control(s.slice(0,12))==s[12]?s:'';
+  if(/^\d{9}[\dX]$/.test(s)&&[...s].reduce((a,c,i)=>a+(c==='X'?10:+c)*(10-i),0)%11===0){const d='978'+s.slice(0,9);return d+control(d)}
+  return '';
+}
+function leeJSON(t){
+  t=t.replace(/^\ufeff/,'').trim();const prueba=s=>{try{return JSON.parse(s)}catch(e){return null}};
+  let d=prueba(t);
+  if(!d){const a=t.indexOf('['),z=t.lastIndexOf(']'),o=t.indexOf('{'),y=t.lastIndexOf('}');d=(a>=0&&z>a&&prueba(t.slice(a,z+1)))||(o>=0&&y>o&&prueba(t.slice(o,y+1)))}
+  if(!d)return null;
+  const l=(Array.isArray(d)?d:Array.isArray(d.libros)?d.libros:[d]).filter(x=>x&&typeof x==='object'&&(x.titulo||x.title));
+  return l.length?l:null;
+}
+/* Un fichero se reconoce por nombre y tamaño: así casa también en otro dispositivo */
+const mismo=(a,b)=>!!a&&!!b&&a.name.normalize()===b.name.normalize()&&a.size===b.size;
+const tituloDe=f=>{const n=f.name.replace(/\.[^.]+$/,''),i=f.ext==='epub'||f.free?n.lastIndexOf(' - '):-1;return i>0?[n.slice(0,i),n.slice(i+3)]:[n,'']};
+const ficheroDe=(b,docs)=>b.digital?docs.find(f=>mismo(f,b.digital)):llano(b.titulo).length>3?docs.find(f=>llano(tituloDe(f)[0]).trim()===llano(b.titulo).trim()):undefined;
+
+/* Ajustes y memoria de lo borrado: una copia antigua no lo devuelve sin preguntar */
+const guardado=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}, pon=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const prefs=()=>guardado('biblioteca_prefs',{});
+function pref(o){const p=Object.assign(prefs(),o);pon('biblioteca_prefs',p);return p}
+const borrados=()=>guardado('biblioteca_borrados',{});
+function anotaBorrado(claves){const b=borrados();claves.forEach(k=>b[k]=Date.now());const l=Object.entries(b).sort((x,y)=>y[1]-x[1]).slice(0,2000);pon('biblioteca_borrados',Object.fromEntries(l))}
+function olvidaBorrado(claves){const b=borrados();claves.forEach(k=>delete b[k]);pon('biblioteca_borrados',b)}
+const copiaVisor=()=>{try{return +localStorage.getItem('visor-copia')||0}catch(e){return 0}};
+function anotaCopia(t){pref({copia:t,cambios:0});try{localStorage.setItem('visor-copia',t)}catch(e){}}
+
+/* Pasa ficheros de una página a otra */
+async function deja(k,files){const l=[];for(const f of files)l.push({name:f.name,type:f.type,buf:await f.arrayBuffer()});const d=await abrePapel();await tx(d,['fotos'],F=>F.put(l,':'+k));d.close()}
+async function recoge(k){const d=await abrePapel(),l=await lee(d,'fotos',':'+k);if(l)await tx(d,['fotos'],F=>F.delete(':'+k));d.close();return (l||[]).map(x=>new File([x.buf],x.name,{type:x.type}))}
+
+const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+/* En el móvil abre «Compartir» (Guardar en Archivos, correo…); en el ordenador, descarga */
+async function entrega(nombre,blob){
+  const f=new File([blob],nombre,{type:blob.type||'application/octet-stream'});
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){
+    try{await navigator.share({files:[f]});return true}catch(e){if(e.name==='AbortError')return false}
+  }
+  const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return true;
+}
+function aspecto(){const p=prefs(),o=p.tema==='oscuro'||(p.tema!=='claro'&&matchMedia('(prefers-color-scheme:dark)').matches),r=document.documentElement;r.dataset.tema=o?'oscuro':'claro';r.dataset.theme=o?'dark':'light';r.dataset.letra=p.letra==='grande'?'grande':'normal'}
+aspecto();try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',aspecto)}catch(e){}
+/* Al volver atrás, el navegador puede enseñar la página como estaba: se recarga para ver los datos de ahora */
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+return {ESTADOS,uid,llano,plural,abrePapel,abreVisor,pide,tx,lee,todos,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON,mismo,tituloDe,ficheroDe,prefs,pref,borrados,anotaBorrado,olvidaBorrado,copiaVisor,anotaCopia,deja,recoge,hoy,entrega,aspecto};
+})();

@@ -1,0 +1,198 @@
+"""Importar y exportar, documentos digitales y altas rápidas."""
+import io, json, os, zipfile
+import pytest
+from PIL import Image, ImageDraw
+from test_app import PNG, VIEJOS, abre, ean, listo
+
+
+def pdf(ruta, texto="Hola", n=2):
+    l = []
+    for i in range(n):
+        im = Image.new("RGB", (400, 560), "white"); ImageDraw.Draw(im).text((60, 60), f"{texto} {i + 1}", fill="black"); l.append(im)
+    l[0].save(ruta, save_all=True, append_images=l[1:]); return str(ruta)
+
+
+@pytest.fixture
+def fich(tmp_path):
+    (tmp_path / "apuntes.txt").write_text("Un texto de prueba.\n\nCon dos párrafos.", "utf-8")
+    return [pdf(tmp_path / "Manual de la caldera.pdf"), str(tmp_path / "apuntes.txt")]
+
+
+def sube(p, web, fich):
+    p.goto(web + "digital/"); p.wait_for_selector("#shelf > *")
+    p.set_input_files("#pick", fich); p.wait_for_function(f"document.querySelectorAll('.file').length>={len(fich)}")
+
+
+def exporta(p, web, ruta, elegir=None):
+    p.goto(web + "copia.html"); p.wait_for_selector("#xTodo")
+    if elegir is None: p.click("#xTodo")
+    else:
+        p.click("#xElige")
+        for t in elegir: p.locator(".filas label", has_text=t).click()
+        p.click("#va")
+    p.wait_for_selector("text=Comprobada")
+    with p.expect_download() as d: p.click("#guarda")
+    d.value.save_as(ruta); return str(ruta)
+
+
+def otro(nav, web):
+    c = nav.new_context(viewport=dict(width=390, height=844), reduced_motion="reduce"); p = c.new_page(); p.goto(web + "copia.html"); p.wait_for_selector("#xTodo"); return c, p
+
+
+def importa(p, f, web=None):
+    if web: p.goto(web + "copia.html")
+    p.wait_for_selector("#abre", state="attached"); p.set_input_files("#abre", f); p.wait_for_selector("#va")
+
+
+def va(p): p.click("#va"); p.wait_for_selector(".listo")
+
+
+datos = lambda p: p.evaluate("Copia.datos()")
+
+
+def test_todo_pasa_a_otro_dispositivo(ctx, nav, web, fich, tmp_path):
+    p = abre(ctx, web, VIEJOS); sube(p, web, fich)
+    f = exporta(p, web, tmp_path / "c.zip")
+    z = zipfile.ZipFile(f); assert z.testzip() is None
+    assert {"Libros/Manual de la caldera.pdf", "Libros/apuntes.txt", "biblioteca.json", "visor-copia.json"} <= set(z.namelist()) and any(n.startswith("Portadas/Nemo") for n in z.namelist())
+    assert z.read("Libros/Manual de la caldera.pdf") == open(fich[0], "rb").read()
+    c, q = otro(nav, web); importa(q, f); assert q.inner_text("#va") == "Importar 4"; va(q)
+    a, b = datos(p), datos(q)
+    limpio = lambda l: sorted((json.dumps({k: v for k, v in x.items() if k not in ("id", "opened", "peek")}, sort_keys=True) for x in l))
+    assert limpio(a["libros"]) == limpio(b["libros"]) and limpio(a["docs"]) == limpio(b["docs"])
+    q.goto(web); q.wait_for_function("document.querySelector('.tapa img')?.naturalWidth>0")
+    q.goto(web + "digital/"); q.click(".file .go"); q.wait_for_selector(".pbox canvas, .rtext")
+    importa(q, f, web); assert q.is_disabled("#va") and q.is_visible("text=Ya lo tienes todo igual"); c.close()
+
+
+def test_exportar_solo_lo_elegido(ctx, nav, web, fich, tmp_path):
+    p = abre(ctx, web, VIEJOS); sube(p, web, fich)
+    f = exporta(p, web, tmp_path / "u.zip", ["Nemo", "Manual"])
+    c, q = otro(nav, web); importa(q, f); va(q); d = datos(q)
+    assert [x["titulo"] for x in d["libros"]] == ["Nemo"] and [x["name"] for x in d["docs"]] == ["Manual de la caldera.pdf"]; c.close()
+    p.goto(web); p.click("[data-abre=b-1]"); p.click("#hoja a:has-text('Exportar')"); p.wait_for_selector("#va"); assert p.inner_text("#va") == "Exportar 1"
+
+
+def test_gana_lo_mas_reciente_y_no_borra(ctx, nav, web, fich, tmp_path):
+    p = abre(ctx, web, VIEJOS); sube(p, web, fich); f1 = exporta(p, web, tmp_path / "1.zip")
+    c, q = otro(nav, web); importa(q, f1); va(q)
+    q.goto(web); q.click("[data-cicla=seed-nemo]"); q.wait_for_selector("[data-cicla=seed-nemo].leido")          # cambia en el segundo
+    q.goto(web + "digital/"); q.evaluate("""()=>new Promise(ok=>{const r=indexedDB.open('visor',1);r.onsuccess=()=>{const t=r.result.transaction('meta','readwrite'),s=t.objectStore('meta');s.getAll().onsuccess=e=>{const m=e.target.result.find(x=>x.ext==='pdf');s.put({...m,done:100,mod:Date.now(),marks:[{sheet:1,at:77}]})};t.oncomplete=ok}})""")
+    f2 = exporta(q, web, tmp_path / "2.zip")
+    p.goto(web); p.click("[data-abre=b-1]"); p.click("#edita"); p.fill("#f_notas", "mía"); p.click("#bGuarda"); p.wait_for_selector("#velo", state="hidden")      # y otro en el primero
+    importa(p, f2, web); assert p.is_visible("text=Más recientes en la copia") and p.is_visible("text=Más recientes en este dispositivo"); assert p.inner_text("#va") == "Importar 2"; va(p)
+    d = datos(p); L = {x["id"]: x for x in d["libros"]}; D = {x["ext"]: x for x in d["docs"]}
+    assert L["seed-nemo"]["estado"] == "leido" and L["b-1"]["notas"] == "mía" and len(L) == 2
+    assert D["pdf"]["done"] == 100 and D["pdf"]["marks"][0]["at"] == 77 and len(d["docs"]) == 2; c.close()
+
+
+def test_lo_borrado_no_vuelve_solo(ctx, web, tmp_path):
+    p = abre(ctx, web, VIEJOS); f = exporta(p, web, tmp_path / "c.zip")
+    p.goto(web); p.click("[data-abre=b-1]"); p.click("#edita"); p.click("#bBorra"); p.wait_for_function("books.length==1")
+    importa(p, f, web); assert p.is_visible("text=Los eliminaste aquí") and p.is_disabled("#va")
+    p.locator(".filas label", has_text="Cien años").click(); va(p); assert len(datos(p)["libros"]) == 2
+
+
+def test_json_de_la_primera_version(ctx, nav, web, tmp_path):
+    """La lista que exportaba la versión 1, con la portada incrustada y sin los campos nuevos"""
+    v1 = [dict(id="b-x1", titulo="Platero y yo", autor="Juan Ramón Jiménez", editorial="", coleccion="", anio=1914, paginas=None, idioma="", generos=["Poesía"], temas=[], sinopsis="", estado="leyendo", valoracion=4, ubicacion="", isbn="", color="", portada=PNG, added=1700000000000),
+          dict(id="b-x2", titulo="Solo título", portada=""), dict(titulo="Sin id", autor=None, generos=None, portada=None)]
+    f = tmp_path / "biblioteca-2026-05-01.json"; f.write_text(json.dumps(v1), "utf-8")
+    c, q = otro(nav, web); importa(q, str(f)); assert q.inner_text("#va") == "Importar 3"; va(q); L = {x["titulo"]: x for x in datos(q)["libros"]}
+    assert L["Platero y yo"]["foto"] and L["Platero y yo"]["valoracion"] == 4 and L["Platero y yo"]["estado"] == "leyendo" and L["Platero y yo"]["added"] == 1700000000000
+    s = L["Solo título"]; assert [s[k] for k in ("autor", "idioma", "notas", "prestado", "isbn", "sinopsis")] == [""] * 6 and s["anio"] is None and s["digital"] is None
+    q.goto(web); q.wait_for_selector(".ficha"); assert q.locator(".ficha").count() == 3
+    q.click("[data-abre=b-x2]"); q.click("#edita"); q.click("#bGuarda"); q.wait_for_selector("#velo", state="hidden"); c.close()
+
+
+@pytest.mark.skipif(not os.environ.get("V1"), reason="V1=ruta de una exportación real")
+def test_json_real(nav, web):
+    c, q = otro(nav, web); j = json.load(open(os.environ["V1"])); importa(q, os.environ["V1"]); va(q); L = datos(q)["libros"]
+    assert len(L) == len(j)
+    for v in j:
+        n = next(x for x in L if x["id"] == v["id"])
+        for k in v:
+            if k == "portada": assert n["foto"] == v["portada"].startswith("data:")
+            else: assert (n[k] or None) == (v[k] or None), k
+    c.close()
+
+
+def test_copia_del_visor_antiguo(ctx, nav, web, fich, tmp_path):
+    p = abre(ctx, web); sube(p, web, fich); f = exporta(p, web, tmp_path / "c.zip"); g = tmp_path / "visor.zip"
+    with zipfile.ZipFile(f) as a, zipfile.ZipFile(g, "w", zipfile.ZIP_DEFLATED) as b:
+        for n in a.namelist():
+            if n != "biblioteca.json":
+                d = a.read(n)
+                if n == "visor-copia.json": j = json.loads(d); [x.pop("mod", None) for x in j["documents"]]; d = json.dumps(j).encode()
+                b.writestr("carpeta/" + n, d)
+    c, q = otro(nav, web); importa(q, str(g)); va(q); assert len(datos(q)["docs"]) == 2
+    q.goto(web + "digital/"); q.wait_for_selector(".file"); q.set_input_files("#pick", str(g)); q.wait_for_selector("#va"); assert "copia.html" in q.url; c.close()
+
+
+def test_archivos_malos(ctx, web, tmp_path):
+    p = abre(ctx, web, VIEJOS); f = exporta(p, web, tmp_path / "c.zip"); b = bytearray(open(f, "rb").read())
+    (tmp_path / "corto.zip").write_bytes(b[: len(b) // 2]); i = b.index(b'"Nemo"'); b[i + 1] = ord("X"); (tmp_path / "roto.zip").write_bytes(b)
+    for n in ("corto.zip", "roto.zip"):
+        p.goto(web + "copia.html"); p.wait_for_selector("#abre", state="attached"); p.set_input_files("#abre", str(tmp_path / n)); p.wait_for_selector("#mal:visible"); assert "dañad" in p.inner_text("#mal")
+    assert len(datos(p)["libros"]) == 2
+
+
+def test_si_se_llena_lo_dice_y_sigue_lo_anterior(ctx, nav, web, fich, tmp_path):
+    p = abre(ctx, web, VIEJOS); sube(p, web, fich); f = exporta(p, web, tmp_path / "c.zip")
+    c, q = otro(nav, web); importa(q, f)
+    q.evaluate("()=>{const o=IDBObjectStore.prototype.put;let n=0;IDBObjectStore.prototype.put=function(...a){if(this.name==='data')throw new DOMException('x','QuotaExceededError');return o.apply(this,a)}}")
+    va(q); assert q.is_visible("text=Se ha llenado el espacio") and len(datos(q)["libros"]) == 2 and not datos(q)["docs"]; c.close()
+
+
+def test_subir_desde_papel_y_unir(ctx, web, fich):
+    p = abre(ctx, web, VIEJOS); p.click("[data-abre=seed-nemo]"); p.set_input_files("#fDig", fich[0]); p.wait_for_url("**/digital/**"); p.wait_for_selector(".pbox canvas")
+    p.goto(web); p.click("[data-abre=seed-nemo]"); assert p.is_visible("text=Leer el PDF")
+    p.click(".cerrar"); p.fill("#q", "caldera"); p.wait_for_selector(".endig a"); p.click(".endig a"); p.wait_for_selector(".pbox canvas")
+    p.goto(web + "digital/"); sube(p, web, fich[1:])
+    p.goto(web); p.click("#addBtn"); p.set_input_files("#fSube", fich); p.wait_for_url("**/digital/**")
+
+
+def test_buscar_en_digital_encuentra_papel(ctx, web, tmp_path):
+    p = abre(ctx, web, VIEJOS); l = []
+    for i in range(4): (tmp_path / f"nota{i}.txt").write_text(f"hola {i}"); l.append(str(tmp_path / f"nota{i}.txt"))
+    sube(p, web, l); p.fill("#find", "marquez"); p.click(".paper a"); p.wait_for_selector("#edita"); assert "Cien años" in p.inner_text("#hoja h2")
+
+
+def test_exportar_original(ctx, web, fich):
+    p = abre(ctx, web); sube(p, web, fich[:1]); p.goto(web + "digital/"); p.click("[data-a=menu]"); p.click("#menu [data-a=export]"); p.click("[data-x=make]"); p.wait_for_selector("text=Fichero listo")
+    with p.expect_download() as d: p.click("[data-x=save]")
+    assert d.value.suggested_filename == "Manual de la caldera.pdf" and open(d.value.path(), "rb").read() == open(fich[0], "rb").read()
+
+
+def test_lote_con_ia(ctx, web, tmp_path):
+    p = abre(ctx, web, VIEJOS); fs = []
+    for i in range(8): r = tmp_path / f"{i}.jpg"; Image.new("RGB", (900, 1300), (30 * i, 60, 90)).save(r); fs.append(str(r))
+    p.click("#addBtn"); p.click("[data-hacer=lote]"); p.fill("#lSitio", "Salón"); p.set_input_files("#fLote", fs); p.wait_for_selector("text=las 2 imágenes")
+    assert "de la 1 a la 8" in p.evaluate("Lote.instrucciones()") and p.evaluate("Lote.laminas().then(l=>l.length)") == 2
+    p.reload(); p.wait_for_selector(".ficha"); p.click("#addBtn"); p.click("[data-hacer=lote]")          # se puede salir y volver
+    r = [dict(foto=n, titulo=f"Libro {n}", autor="A") for n in (3, 1, 2, 5, 6, 7)] + [dict(foto=8, titulo="Nemo", autor="Gonzalo Hidalgo Bayal")]
+    p.fill("#lResp", "Aquí tienes:\n```json\n" + json.dumps(r) + "\n```"); p.click("#lLee"); p.wait_for_selector(".lote li")
+    assert p.is_visible("text=la foto 4") and p.inner_text("#lMete") == "Añadir 6"
+    p.click("#lMete"); p.wait_for_function("books.length==8")
+    assert p.evaluate("""async()=>{const b=books.find(x=>x.titulo==='Libro 3');const i=await createImageBitmap(await fotoDe(b.id));const c=document.createElement('canvas').getContext('2d');c.drawImage(i,0,0);return [Math.abs(c.getImageData(5,5,1,1).data[0]-60)<6,b.ubicacion,Lote.lote().fotos.map(f=>f.n)]}""") == [True, "Salón", [4]]
+
+
+def test_varios_codigos_seguidos(ctx, web, tmp_path):
+    p = abre(ctx, web); p.click("#addBtn"); p.click("[data-hacer=serie]"); p.wait_for_selector("#sLista >> text=Nemo", timeout=15000)
+    r = tmp_path / "c.jpg"; ean("9788420414072", 4).save(r); p.set_input_files("#fSerie", str(r)); p.wait_for_selector("text=Sin datos"); assert p.inner_text("#sGuarda") == "Guardar 2"
+    p.fill("#sSitio", "Pasillo"); p.click("#sGuarda"); p.wait_for_function("books.length==2")
+    assert {(b["titulo"], b["ubicacion"]) for b in p.evaluate("books")} == {("Nemo", "Pasillo"), ("Libro 9788420414072", "Pasillo")}
+
+
+def test_todo_sin_conexion(ctx, web, fich, tmp_path):
+    p = abre(ctx, web, VIEJOS); sube(p, web, fich); listo(p); ctx.unroute_all(); ctx.set_offline(True)
+    p.goto(web + "digital/"); p.click(".file:has-text('Manual') .go"); p.wait_for_selector(".pbox canvas")
+    f = exporta(p, web, tmp_path / "c.zip"); importa(p, f, web); p.goto(web); p.wait_for_selector(".ficha"); ctx.set_offline(False)
+
+
+def test_paginas_no_se_desbordan(ctx, web, fich):
+    p = abre(ctx, web, VIEJOS); sube(p, web, fich); p.evaluate("Datos.pref({letra:'grande'})")
+    for w in (320, 390, 1280):
+        p.set_viewport_size(dict(width=w, height=800))
+        for u in ("", "digital/", "digital/#gratis", "copia.html"):
+            p.goto("about:blank"); p.goto(web + u); p.wait_for_timeout(250); assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), (w, u)
