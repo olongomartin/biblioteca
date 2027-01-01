@@ -454,7 +454,7 @@ def test_estanteria_con_placas_y_ficha(ctx, web):
 
 
 def test_sinopsis_sin_red_no_dice_que_no_existe(ctx, web):
-    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="G. H. Bayal", added=1)]); p.evaluate("pideJSON=async()=>{throw Error('red')};0"); p.click("[data-abre=b-1]"); p.wait_for_selector("text=no responden ahora"); assert p.evaluate("localStorage.getItem('biblioteca_buscados')") is None
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="G. H. Bayal", added=1)]); p.evaluate("pideJSON=async()=>{throw Error('red')};0"); p.click("[data-abre=b-1]"); p.wait_for_selector("text=no responden ahora"); assert p.evaluate("localStorage.getItem('biblioteca_buscados2')") is None
 
 
 def test_inicio_siempre_a_la_vista_y_lista(ctx, web):
@@ -551,3 +551,21 @@ def test_buscar_portada(ctx, web):
 def test_autores_y_titulos_de_catalogo(ctx, web):
     p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="X", added=1)]); assert p.evaluate("[autores('Puffin Puffin, Raymond Briggs'),autores('Puffin Puffin'),Datos.parecido({titulo:'The Snowman and the Snowdog',autor:'Raymond Briggs'},{titulo:'Snowman and the Snowdog',autor:'Raymond Briggs'})]") == ["Raymond Briggs", "Puffin Puffin", True]
     d = "A boy builds a snowman and a snowdog, and the three of them fly to the North Pole to meet Father Christmas."; assert p.evaluate("d=>[sinopsisEn(d,'Inglés'),sinopsisEn(d,'Español'),sinopsisEn(d,'')]", d) == [d, "", ""]
+
+
+RED = """R=>{pideJSON=async u=>{for(const [k,v] of R)if(u.includes(k))return v;return {}};consulta=async()=>null}"""
+LARGA = "Un joven cuenta la historia de su vida en la posada del pueblo, y la música que le salvó de la calle y de sus enemigos."
+
+
+def test_sinopsis_de_un_libro_traducido(ctx, web):
+    p = abre(ctx, web, [dict(id="b-1", titulo="El nombre del viento", autor="Patrick Rothfuss", added=1)])
+    p.evaluate(RED, [["search.json", dict(docs=[dict(key="/works/OL1W", title="The Name of the Wind", author_name=["Patrick Rothfuss"], editions=dict(docs=[dict(title="El nombre del viento")]))])], ["OL1W/editions", dict(entries=[dict(description="A young man tells the story of his life at the inn of the village and the music that saved him."), dict(description=dict(value=LARGA))])]])
+    p.click("[data-abre=b-1]"); p.wait_for_selector("text=Un joven cuenta la historia"); p.wait_for_function("books[0].sinopsis.startsWith('Un joven')")
+
+
+def test_sinopsis_dudosa_se_elige_y_pegada(ctx, web):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nada", autor="Carmen Laforet", added=1)])
+    p.evaluate(RED, [["es.wikipedia.org/w/api", dict(query=dict(pages={"1": dict(title="Nada (película)", extract="Nada es una película española del director Edgar Neville, basada en la novela de Carmen Laforet, con la que se llevó al cine la historia de la protagonista."), "2": dict(title="Castilla", extract="Castilla es una región histórica de España, en el centro de la península, de la que se habla en los libros.")}))]])
+    p.click("[data-abre=b-1]"); p.wait_for_selector("text=He encontrado 1 texto"); assert p.evaluate("books[0].sinopsis") == ""
+    p.click("#bSin"); p.wait_for_selector("text=Comprueba que es tu libro"); assert p.locator("#sL li").count() == 1 and "Laforet" in p.get_attribute("#sG", "href"); p.click("[data-usa]"); p.wait_for_selector("text=Sinopsis guardada"); assert p.evaluate("books[0].sinopsis.endsWith('(Wikipedia)')")
+    p.click("#tostada button"); p.wait_for_function("!books[0].sinopsis"); p.evaluate(RED, []); p.click("#bSin"); p.wait_for_selector("text=No está en los catálogos gratuitos"); p.fill("#sT", "Andrea llega a Barcelona <b>"); p.click("#sP"); p.wait_for_selector("text=Andrea llega a Barcelona <b>"); assert p.is_visible("#bSinO")
