@@ -569,3 +569,11 @@ def test_sinopsis_dudosa_se_elige_y_pegada(ctx, web):
     p.click("[data-abre=b-1]"); p.wait_for_selector("text=He encontrado 1 texto"); assert p.evaluate("books[0].sinopsis") == ""
     p.click("#bSin"); p.wait_for_selector("text=Comprueba que es tu libro"); assert p.locator("#sL li").count() == 1 and "Laforet" in p.get_attribute("#sG", "href"); p.click("[data-usa]"); p.wait_for_selector("text=Sinopsis guardada"); assert p.evaluate("books[0].sinopsis.endsWith('(Wikipedia)')")
     p.click("#tostada button"); p.wait_for_function("!books[0].sinopsis"); p.evaluate(RED, []); p.click("#bSin"); p.wait_for_selector("text=No está en los catálogos gratuitos"); p.fill("#sT", "Andrea llega a Barcelona <b>"); p.click("#sP"); p.wait_for_selector("text=Andrea llega a Barcelona <b>"); assert p.is_visible("#bSinO")
+
+
+def test_solo_pasa_por_espanol_lo_que_lo_es(ctx, web):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="X", sinopsis="s", added=1)])
+    si = ["En una posada en tierra de nadie, un hombre se dispone a relatar, por primera vez, la historia de su vida.", "Madrid, 1936. Andrea llega a casa de su abuela con una maleta y el deseo de empezar los estudios en la universidad."]
+    no = ["Fantastik kurgu edebiyatının eşsiz bir masalı, bir kahramanın kendi ağzıyla anlattığı öyküsü işte böyle başlıyor. Bir keder öyküsü bu, bir kurtuluş öyküsü.", "Dans une auberge perdue, un homme raconte pour la première fois la véritable histoire de sa vie, et les années qui ont fait de lui une légende.", "In una locanda sperduta un uomo racconta per la prima volta la vera storia della sua vita, gli anni che hanno fatto di lui una leggenda.", "Numa estalagem perdida, um homem conta pela primeira vez a verdadeira história da sua vida e os anos em que se tornou uma lenda.", "Der Junge erzählt die Geschichte seines Lebens in einem Gasthaus und die Musik, die ihn vor der Straße gerettet hat.", "A man tells for the first time the true story of his life in an inn, and the years that made him a legend."]
+    assert p.evaluate("l=>l.map(x=>!!enEspanol(x))", si + no) == [True] * len(si) + [False] * len(no)
+    assert p.evaluate("t=>sinMarcas(t)", "Compared to [Tad Williams][1] and [Martin](http://x.y). ([Source: note][5])\n\n[1]: https://a.b/\n[5]: https://c.d") == "Compared to Tad Williams and Martin."

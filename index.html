@@ -68,7 +68,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="recorte.js"></script><script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='6.3';
+const VERSION='6.3.1';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -386,8 +386,8 @@ async function sinopsisPosibles({titulo,autor,idioma},llega){
   const tit=String(titulo||'').split(/[:(]/)[0].trim(), aut=autores(autor).split(',')[0].trim(), ape=llano(aut).split(/[^a-z0-9]+/).filter(x=>x.length>3), q=encodeURIComponent, suyo=IDW[llano(idioma)]||'es';let mal=0;
   if(!tit)return 0;
   const firma=s=>ape.filter(x=>llano(s).includes(x)).length, mio=s=>ape.length>0&&firma(s)>=Math.min(2,ape.length), igual=s=>Datos.parecido({titulo:String(s||'').replace(/\(.*?\)/g,''),autor:''},{titulo:tit,autor:''});
-  const pon=(bruto,de,seguro,leng)=>{const es=enEspanol(bruto),texto=es||limpia(String(bruto||'').split(/\n\s*-{3,}\s*\n/)[0].replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_#]+/g,'')).slice(0,1500);if(texto.length<70)return;
-    const propio=!es&&suyo!=='es'&&(!leng||leng===suyo);llega([{texto:de==='Wikipedia'?texto+' (Wikipedia)':texto,de:de+(es?'':leng==='en'?', en inglés':', en otro idioma'),seguro:!!seguro&&(!!es||propio),peso:(seguro?4:0)+(es?4:propio?2:0)}])};
+  const pon=(bruto,de,seguro,leng)=>{const es=enEspanol(bruto),texto=es||sinMarcas(bruto);if(texto.length<70)return;
+    const propio=!es&&suyo!=='es'&&(!leng||leng===suyo);llega([{texto:de==='Wikipedia'?texto+' (Wikipedia)':texto,de:de+(es?'':leng==='en'?', en inglés':', en otro idioma'),vale:!!es||propio,seguro:!!seguro&&(!!es||propio),peso:(seguro?4:0)+(es?4:propio?2:0)}])};
   const cual=x=>x&&(x.value||x);
   const ol=async()=>{
     const C='&fields=key,title,author_name,editions,editions.title',busca=a=>pideJSON('https://openlibrary.org/search.json?limit=6'+C+'&title='+q(tit)+(a?'&author='+q(a):'')).then(j=>j.docs||[]);
@@ -422,7 +422,8 @@ function eligeSinopsis(id){
     <textarea id="sT" aria-label="Sinopsis copiada" placeholder="Pega aquí la sinopsis"></textarea></div>
   </div><div class="hoja-p"><button class="btn" id="sV">Volver al libro</button><button class="btn pri fin" id="sP" disabled>Guardar la pegada</button></div>`,{alCerrar:()=>{vivo=false},sucio:()=>!!$('#sT').value.trim()});
   const nota=t=>{if(vivo)$('#sN').textContent=t}, pon=async t=>{let an;try{await modifica(id,a=>{an=a.sinopsis;return {libro:{...a,sinopsis:t}}})}catch(e){return di('No se ha podido guardar.')}ver(id);pinta();di('Sinopsis guardada','Deshacer',async()=>{await modifica(id,a=>({libro:{...a,sinopsis:an}}));pinta();if(viendo===id)ver(id)})};
-  const pinta1=()=>{if(!vivo)return;l=mejorSin(l).slice(0,12);$('#sL').innerHTML=l.map((x,i)=>`<li><p class="${x.texto.length>300?'corto':''}">${esc(x.texto)}</p><div class="linea"><button class="btn" data-usa="${i}">Usar esta</button>${x.texto.length>300?`<button class="enl" data-mas="${i}">Leer entera</button>`:''}<small>${esc(x.de)}</small></div></li>`).join('')};
+  /* Habiendo una segura, las de otros idiomas sobran */
+  const pinta1=()=>{if(!vivo)return;l=mejorSin(l);if(l.some(x=>x.seguro))l=l.filter(x=>x.vale);l=l.slice(0,10);$('#sL').innerHTML=l.map((x,i)=>`<li><p class="${x.texto.length>300?'corto':''}">${esc(x.texto)}</p><div class="linea"><button class="btn" data-usa="${i}">Usar esta</button>${x.texto.length>300?`<button class="enl" data-mas="${i}">Leer entera</button>`:''}<small>${esc(x.de)}</small></div></li>`).join('')};
   const busca1=async()=>{
     const yo=++turno,titulo=$('#f_st').value.trim(),autor=$('#f_sa').value.trim();$('#sG').href='https://www.google.com/search?q='+encodeURIComponent([titulo&&`"${titulo}"`,autor,'sinopsis libro'].filter(Boolean).join(' '));
     if(!titulo)return nota('Escribe el título.');if(!navigator.onLine)return nota('Hace falta conexión para buscar.');
@@ -673,11 +674,14 @@ function generosDe(l){const s=l.join(' | ');let g=GENEROS.filter(x=>x[1].test(s)
 /* Open Library pone a veces la editorial como autor, repetida: «Puffin Puffin» */
 const autores=s=>{const l=String(s||'').split(',').map(x=>x.trim()).filter(Boolean),b=l.filter(x=>!/^(\S{3,}) \1$/i.test(x));return (b.length?b:l).join(', ')};
 /* De un libro en otro idioma vale también la sinopsis sin traducir */
-const sinopsisEn=(t,idioma)=>enEspanol(t)||(idioma&&llano(idioma)!=='espanol'?limpia(String(t||'').split(/\n\s*-{3,}\s*\n/)[0].replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_#]+/g,'')).slice(0,1500):'');
+const sinopsisEn=(t,idioma)=>enEspanol(t)||(idioma&&llano(idioma)!=='espanol'?sinMarcas(t):'');
+/* Por las palabras más comunes: tienen que abundar las españolas y ganar a las de los idiomas parecidos */
+const COMUNES=[/\b(el|los|las|del|y|con|por|su|sus|es|una|al|como|lo)\b/g,/\b(the|of|and|is|to|in|his|her|with|by)\b/g,/\b(le|les|des|et|dans|une|du|est|pour|au|qui|sur)\b/g,/\b(il|di|che|della|gli|nel|per|sono|alla|dei)\b/g,/\b(o|os|as|um|uma|com|nao|do|da|em|dos|das|ao)\b/g,/\b(els|amb|i|les|dels|seva|seu|aquest|pel)\b/g];
+function esEspanol(s){const x=llano(s),c=COMUNES.map(r=>(x.match(r)||[]).length),todas=(x.match(/[a-z]+/g)||[]).length;return (x.match(/\b(el|la|los|las|de|del|en|que|y|un|una|con|por|su|se|es|al)\b/g)||[]).length>=todas*.2&&c.slice(1).every(n=>c[0]>n)}
+/* Quita las marcas de Open Library: enlaces, fuente y separadores */
+const sinMarcas=t=>limpia(String(t||'').replace(/\r/g,'').replace(/\(\s*\[source[^)]*\)/gi,'').replace(/^\s*\[\d+\]:.*$/gm,'').replace(/\[([^\]]*)\](\([^)]*\)|\[\d*\])/g,'$1').split(/\n\s*-{3,}\s*(\n|$)/)[0].replace(/[*_#]+/g,'')).slice(0,1500).trim();
 function enEspanol(t){
-  const n=(s,x)=>(s.match(x)||[]).length;
-  return limpia(String(t||'').replace(/\r/g,'').split(/\n\s*-{3,}\s*\n|\n{2,}/).map(s=>s.replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_#]+/g,'').trim())
-    .filter(s=>s.length>60&&n(s,/\b(de|la|el|que|los|las|una?|en|su|con|del|por)\b/gi)>3*n(s,/\b(the|of|and|is|to|in|his|her|with|by)\b/gi)).join('\n\n')).slice(0,1500);
+  return limpia(String(t||'').replace(/\r/g,'').split(/\n\s*-{3,}\s*\n|\n{2,}/).map(sinMarcas).filter(s=>s.length>60&&esEspanol(s)).join('\n\n')).slice(0,1500);
 }
 const coleccion=s=>String(s||'').replace(/^\s*colecci[oó]n\s+/i,'').replace(/\s*(--|;)\s*/g,', ').replace(/[\s.,]+$/,'');
 function deDetalles(j,i){const D=((j&&j['ISBN:'+i])||{}).details;if(!D)return {};
