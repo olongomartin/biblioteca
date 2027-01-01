@@ -20,6 +20,7 @@
 - **Lecturas:** el estado se cambia con `conEstado()`, que apunta `leidoEl`. Al cambiar varios a la vez no se pone fecha, porque no se sabe.
 - **Series:** `serie` y `tomo`; `Datos.faltan()` da los números que faltan. No confundir con `coleccion`, que es de la editorial.
 - **Varios a la vez:** `sel` en `index.html`; se guarda con `modificaVarios()`.
+- **Buscar portada** (`portadasDe()`): ediciones de Open Library, la del ISBN y Google con clave. Si la web deja, se guarda la imagen; si no, el enlace. Google Imágenes solo se abre aparte: no se lee.
 - **Recorte:** `recorte.js`, común a papel y digital. Propone las esquinas solo si el fondo es liso.
 - **Huecos:** `Datos.leFalta()` dice qué falta. `creaCompletar()` prepara la lista para la IA; `ref` (el `id`) solo se acepta si el título o el ISBN cuadran.
 - **IA sin conexión directa:** `lote.js` prepara láminas numeradas e instrucciones, y casa la respuesta pegada por el campo `foto`. La app no llama a ninguna IA ni lleva claves.

@@ -2,7 +2,7 @@
    Lo ligero se pide siempre a la red (versión nueva) y, si no responde en 4 s o no hay red, se abre la copia del dispositivo.
    Lo pesado (lectores, letras, texto de imágenes) no cambia: sale siempre de la copia. Si cambia, sube PESADO.
    Los libros y documentos no pasan por aquí: están en IndexedDB. */
-const APP='biblioteca-app-v14', PESADO='biblioteca-pesado-v1', D='digital/';
+const APP='biblioteca-app-v15', PESADO='biblioteca-pesado-v1', D='digital/';
 const LIGERO=['index.html','copia.html','guia.html','copia.js','datos.js','lote.js','recorte.js','estilo.css','manifest.json','icono-180.png','icono-192.png','icono-512.png',...['index.html','app.js','read.js','library.js','backup.js','ocr.js','free.js','phone.js','style.css','union.css','fonts.css'].map(f=>D+f)];
 const LECTOR=[...['cabin-latin-ext','cabin-latin','librecaslontext-latin-ext','librecaslontext-latin'].map(f=>D+'fonts/'+f+'.woff2'),...['jszip','mammoth.browser','marked','pdf','pdf.worker','purify'].map(f=>D+'lib/'+f+'.min.js')];
 const IMAGENES=['core.wasm.js','eng.traineddata.gz','spa.traineddata.gz','tesseract.min.js','worker.min.js'].map(f=>D+'ocr/'+f);

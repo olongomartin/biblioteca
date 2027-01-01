@@ -536,3 +536,13 @@ def test_lecturas_y_series(ctx, web):
     p.click("[data-pon=leyendo]"); p.wait_for_selector("#fLeido", state="detached"); p.click("[data-pon=leido]"); p.wait_for_selector("#fLeido"); assert p.input_value("#fLeido") == "2025-03-04"; p.click(".cerrar")
     p.click("[data-cicla=b-1]"); p.click("[data-cicla=b-1]"); p.wait_for_selector("[data-cicla=b-1].leido"); p.click("#menuBtn"); p.click("[data-hacer=resumen]"); assert "1 libro y 100 páginas" in p.inner_text(".grande"); p.select_option("#rA", "2025"); assert "400 páginas" in p.inner_text(".grande")
     p.set_viewport_size(dict(width=320, height=700)); assert p.evaluate("document.querySelector('#velo').scrollWidth<=innerWidth"); p.click(".cerrar"); p.click("#bSel"); p.click("[data-abre=b-2]"); assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+
+
+def test_buscar_portada(ctx, web):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="Gonzalo Hidalgo Bayal", sinopsis="s", isbn="9788490662090", added=1)]); im = img("blue", t=(200, 300))["buffer"]; uno = img("red", t=(1, 1))["buffer"]
+    ctx.route("https://covers.openlibrary.org/**", lambda r: r.fulfill(body=uno if "/3-" in r.request.url else im, content_type="image/png", headers={"Access-Control-Allow-Origin": "*"} if "/1-" in r.request.url else {"Access-Control-Allow-Origin": "https://otra.invalid"}))
+    p.evaluate("""consulta=async()=>null;pideJSON=async u=>u.includes('search.json')?{docs:[{key:'/works/OL1W',title:'Nemo',author_name:['Gonzalo Hidalgo Bayal']},{key:'/works/OL2W',title:'Otro'}]}:u.includes('OL1W')?{entries:[{covers:[2],publishers:['Otra'],publish_date:'1999'},{covers:[3]},{covers:[1],isbn_13:['9788490662090']}]}:{};0""")
+    p.click("[data-abre=b-1]"); p.click("#bPor"); p.wait_for_function("document.querySelectorAll('#pL li').length===2"); assert p.locator("#pL small").all_inner_texts() == ["Tu edición", "Otra, 1999"] and "udm=2" in p.get_attribute("#pG", "href")
+    p.click("#pL button >> nth=0"); p.wait_for_selector("text=Portada cambiada"); assert p.evaluate("books[0].foto&&!books[0].portada"); p.click("#bPor"); p.wait_for_function("document.querySelectorAll('#pL li').length===2"); p.click("#pL button >> nth=1"); p.wait_for_selector("text=solo con conexión")
+    assert p.evaluate("!books[0].foto&&books[0].portada.endsWith('/2-L.jpg')"); p.click("#tostada button"); p.wait_for_function("books[0].foto&&!books[0].portada")
+    p.evaluate("pideJSON=async()=>{throw Error('red')};0"); p.click("#bPor"); p.wait_for_selector("text=no responden ahora"); p.click("#pV"); p.wait_for_selector("#edita")
