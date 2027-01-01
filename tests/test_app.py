@@ -50,7 +50,7 @@ def nav(tmp_path_factory):
 
 @pytest.fixture
 def ctx(nav):
-    c = nav.new_context(viewport=dict(width=390, height=844), has_touch=True, permissions=["camera"])
+    c = nav.new_context(viewport=dict(width=390, height=844), has_touch=True, reduced_motion="reduce", permissions=["camera"])
     c.errores = []
     c.on("weberror", lambda e: c.errores.append(str(e.error)))
     H = {"Access-Control-Allow-Origin": "*"}
@@ -196,3 +196,10 @@ def test_no_se_desborda(ctx, web):
         for v in ("#vShelf", "#vCards", "#addBtn"):
             p.click(v); assert p.evaluate("document.documentElement.scrollWidth<=innerWidth && document.querySelector('#velo').scrollWidth<=innerWidth"), (w, v)
         p.click(".cerrar")
+
+
+def test_entrada_dura_tres_segundos_y_sale_una_vez(nav, web):
+    c = nav.new_context(viewport=dict(width=390, height=844), reduced_motion="no-preference"); p = c.new_page()
+    p.goto(web); assert p.is_visible("#intro"); p.wait_for_selector("#intro", state="hidden", timeout=3600)
+    p.reload(); assert not p.is_visible("#intro"); c.close()
+    c = nav.new_context(reduced_motion="no-preference"); p = c.new_page(); p.goto(web); p.click("#intro"); assert not p.is_visible("#intro"); c.close()
