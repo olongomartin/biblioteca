@@ -50,8 +50,12 @@ const clave=b=>pal(b.titulo)+'|'+pal(b.autor).split(' ').sort().join(' ');
 /* Parecidos: mismo título sin subtítulo y algún apellido en común (o sin autor). Se avisa, no se decide */
 const raiz=t=>pal(String(t).split(/[:(.\/]| - /)[0])||pal(t);
 function parecido(a,b){if(raiz(a.titulo).length<3||raiz(a.titulo)!==raiz(b.titulo))return false;const x=pal(a.autor).split(' ').filter(w=>w.length>3),y=new Set(pal(b.autor).split(' '));return !x.length||!pal(b.autor)||x.some(w=>y.has(w))}
+/* «Libro 978…» es el título provisional de un código sin datos: cuenta como en blanco */
+const provisional=s=>/^Libro 97\d{11}$/.test(s||'');
+/* Lo que tu IA puede completar: la portada no */
+const leFalta=b=>[provisional(b.titulo)&&'titulo',!b.autor&&'autor',!b.sinopsis&&'sinopsis',!b.generos.length&&'generos'].filter(Boolean);
 /* Rellena solo lo que está en blanco. No toca estado, préstamo ni valoración puestos */
-function completa(m,n){const l={...m};let cambia=false;for(const k of['autor','editorial','coleccion','anio','paginas','idioma','generos','temas','sinopsis','valoracion','ubicacion','isbn','color','notas','digital']){const v=x=>Array.isArray(x)?x.length>0:!!x;if(!v(l[k])&&v(n[k])){l[k]=n[k];cambia=true}}return {l,cambia}}
+function completa(m,n){const l={...m};let cambia=false;if(provisional(l.titulo)&&n.titulo&&!provisional(n.titulo)){l.titulo=n.titulo;cambia=true}for(const k of['autor','editorial','coleccion','anio','paginas','idioma','generos','temas','sinopsis','valoracion','ubicacion','isbn','color','notas','digital']){const v=x=>Array.isArray(x)?x.length>0:!!x;if(!v(l[k])&&v(n[k])){l[k]=n[k];cambia=true}}return {l,cambia}}
 /* ISBN: todo a 13 cifras, comprobando la cifra de control */
 function isbn13(s){
   s=String(s||'').toUpperCase().replace(/[^0-9X]/g,'');
@@ -69,11 +73,12 @@ function rescata(t){
     for(;j<t.length;j++){const c=t[j];if(cad){if(c==='\\')j++;else if(c==='"')cad=false}else if(c==='"')cad=true;else if(c==='{')n++;else if(c==='}'&&!--n){fin=j;break}}
     if(fin<0){if(/"(titulo|title)"/.test(t.slice(i,i+400)))cortado=true;i++;continue}
     let o=null;try{o=JSON.parse(t.slice(i,fin+1))}catch(e){}
-    if(o&&o.ya_tengo){i=fin+1;continue} /* la propia plantilla, pegada sin querer */
+    if(o&&(o.ya_tengo||o.por_completar)){i=fin+1;continue} /* la propia plantilla, pegada sin querer */
     if(conTitulo(o)){l.push(o);i=fin+1}else if(o&&Array.isArray(o.libros)){l.push(...o.libros.filter(conTitulo));i=fin+1}else i++;
   }
   if(l.length&&cortado)l.cortado=true;return l;
 }
+const esPlantilla=t=>/"(ya_tengo|por_completar)"/.test(t);
 function leeJSON(t){
   t=t.replace(/^\ufeff/,'').trim();
   const prueba=s=>{try{const d=JSON.parse(s),l=(Array.isArray(d)?d:Array.isArray(d.libros)?d.libros:[d]).filter(conTitulo);return l.length?l:null}catch(e){return null}};
@@ -112,5 +117,5 @@ function aspecto(){const p=prefs(),o=p.tema==='oscuro'||(p.tema!=='claro'&&match
 aspecto();try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',aspecto)}catch(e){}
 /* Al volver atrás, el navegador puede enseñar la página como estaba: se recarga para ver los datos de ahora */
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-return {ESTADOS,uid,llano,plural,abrePapel,abreVisor,pide,tx,lee,todos,SEGURA,lista,num,normaliza,separa,clave,parecido,completa,isbn13,leeJSON,mismo,tituloDe,ficheroDe,prefs,pref,borrados,anotaBorrado,olvidaBorrado,copiaVisor,anotaCopia,deja,recoge,hoy,entrega,aspecto};
+return {ESTADOS,uid,llano,plural,abrePapel,abreVisor,pide,tx,lee,todos,SEGURA,lista,num,normaliza,separa,clave,parecido,provisional,leFalta,completa,isbn13,leeJSON,esPlantilla,mismo,tituloDe,ficheroDe,prefs,pref,borrados,anotaBorrado,olvidaBorrado,copiaVisor,anotaCopia,deja,recoge,hoy,entrega,aspecto};
 })();

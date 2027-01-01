@@ -167,7 +167,7 @@ def test_exportar_original(ctx, web, fich):
 def test_lote_con_ia(ctx, web, tmp_path):
     p = abre(ctx, web, VIEJOS); fs = []
     for i in range(8): r = tmp_path / f"{i}.jpg"; Image.new("RGB", (900, 1300), (30 * i, 60, 90)).save(r); fs.append(str(r))
-    p.click("#addBtn"); p.click("[data-hacer=lote]"); p.fill("#lSitio", "Salón"); p.set_input_files("#fLote", fs); p.wait_for_selector("text=las 2 imágenes")
+    p.click("#addBtn"); p.click("[data-hacer=fotos]"); p.fill("#lSitio", "Salón"); p.set_input_files("#fLote", fs); p.wait_for_selector("text=las 2 imágenes")
     assert "de la 1 a la 8" in p.evaluate("Lote.instrucciones()") and p.evaluate("Lote.laminas().then(l=>l.length)") == 2
     p.reload(); p.wait_for_selector(".ficha"); p.click("#addBtn"); p.click("[data-hacer=lote]")          # se puede salir y volver
     r = [dict(foto=n, titulo=f"Libro {n}", autor="A") for n in (3, 1, 2, 5, 6, 7)] + [dict(foto=8, titulo="Nemo", autor="Gonzalo Hidalgo Bayal")]
@@ -313,3 +313,49 @@ def test_clave_de_google_y_completar(ctx, web, tmp_path):
     p.fill("#kG", "buena"); p.click("#kVa"); p.wait_for_selector("text=Funciona."); p.click("#kC"); p.wait_for_selector("#kCN:has-text('completado')")
     b = next(x for x in p.evaluate("books") if x["id"] == "b-9"); assert (b["titulo"], b["autor"], b["sinopsis"], b["notas"]) == ("Lo que oculta la tierra", "Leticia Sierra", "Una novela.", "mía")
     f = exporta(p, web, tmp_path / "c.zip"); assert all(b"buena" not in zipfile.ZipFile(f).read(n) for n in zipfile.ZipFile(f).namelist())
+
+
+def fotos(tmp_path):
+    l = []
+    for i, k in enumerate(["9788420414072", "9788490662090"]): r = tmp_path / f"c{i}.jpg"; ean(k, 4).save(r); l.append(str(r))
+    for i in range(3): r = tmp_path / f"p{i}.jpg"; Image.new("RGB", (600, 900), (70 * i, 90, 120)).save(r); l.append(str(r))
+    return [l[2], l[0], l[3], l[1], l[4]]
+
+
+def test_fotos_mezcladas_se_separan_solas(ctx, web, tmp_path):
+    p = abre(ctx, web); p.click("#addBtn"); p.click("[data-hacer=fotos]"); p.fill("#lSitio", "Salón"); p.set_input_files("#fLote", fotos(tmp_path))
+    p.wait_for_selector("text=3 fotos sin código"); assert p.inner_text("#sGuarda") == "Guardar 2 y seguir"; p.wait_for_selector("#sLista >> text=Nemo")
+    p.click("#sGuarda"); p.wait_for_selector("h2:has-text('3 portadas')"); assert len(libros(p)) == 2 and all(b["ubicacion"] == "Salón" for b in libros(p)) and p.evaluate("Lote.lote().sitio") == "Salón"
+    p.reload(); p.wait_for_selector(".ficha"); p.click("#addBtn"); p.wait_for_selector("text=Seguir con 3 fotos pendientes")          # el lote espera
+    p.click("[data-hacer=fotos]"); p.set_input_files("#fLote", fotos(tmp_path)[:1]); p.wait_for_selector("h2:has-text('4 portadas')"); assert p.evaluate("Lote.lote().fotos.map(f=>f.n)") == [1, 2, 3, 4]
+
+
+def libros(p): return p.evaluate("books")
+
+
+def suelta(p, fs):
+    import base64
+    l = [dict(n=f.split("/")[-1], t="image/jpeg" if f.endswith("jpg") else "application/json", b=base64.b64encode(open(f, "rb").read()).decode()) for f in fs]
+    p.evaluate("l=>{const d=new DataTransfer();l.forEach(f=>d.items.add(new File([Uint8Array.from(atob(f.b),c=>c.charCodeAt(0))],f.n,{type:f.t})));window.dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}))}", l)
+
+
+def test_arrastrar_y_pegar_en_cualquier_sitio(ctx, web, tmp_path):
+    p = abre(ctx, web); suelta(p, fotos(tmp_path)); p.wait_for_selector("text=3 fotos sin código"); p.goto(web); p.wait_for_selector(".vacio")
+    suelta(p, [json_ia(tmp_path / "x.json", dict(titulo="Nada", autor="C"))]); p.wait_for_selector("#va"); va(p)
+    p.goto(web); p.wait_for_selector(".ficha"); p.evaluate("t=>{const d=new DataTransfer();d.setData('text',t);document.body.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true}))}", '[{"titulo":"Patria","autor":"F"}]'); p.wait_for_selector("#va"); assert p.inner_text("#va") == "Importar 1"
+
+
+def test_deshacer_la_importacion(ctx, nav, web, fich, tmp_path):
+    p = abre(ctx, web, VIEJOS); sube(p, web, fich); f = exporta(p, web, tmp_path / "c.zip")
+    c, q = otro(nav, web); importa(q, json_ia(tmp_path / "m.json", dict(titulo="Cien años de soledad", autor="Gabriel García Márquez"))); va(q); antes = datos(q)
+    importa(q, [f, json_ia(tmp_path / "y.json", dict(titulo="Cien años de soledad", autor="Gabriel García Márquez", portada=PNG, editorial="E"))], web); q.wait_for_selector("#va"); q.locator(".filas input:not([disabled])").evaluate_all("l=>l.forEach(x=>x.checked||x.click())"); va(q); assert len(datos(q)["docs"]) == 2
+    q.click("#deshaz"); q.wait_for_selector("text=Importación deshecha"); assert datos(q) == antes and q.evaluate("async()=>{const d=await Datos.abrePapel();return (await Datos.pide(d.transaction('fotos').objectStore('fotos').getAllKeys())).length}") == 0; c.close()
+
+
+def test_completar_huecos_con_la_ia(ctx, web, tmp_path):
+    p = abre(ctx, web, [dict(id="b-h1", titulo="Libro 9788408315179", isbn="9788408315179", ubicacion="Salón", added=1), dict(id="b-h2", titulo="Nada", estado="leido", added=2), dict(id="b-h3", titulo="Patria", added=3)])
+    p.goto(web + "copia.html?completar"); p.wait_for_selector("text=Copiar 3 libros"); j = p.evaluate("Copia.creaCompletar(Copia.datos().libros)"); assert {x["ref"] for x in j["por_completar"]} == {"b-h1", "b-h2", "b-h3"}
+    p.click("#pPega"); p.fill("#tx", json.dumps(j)); p.click("#tVa"); assert p.is_visible("text=Eso es la plantilla")
+    p.fill("#tx", json.dumps(dict(libros=[dict(ref="b-h1", isbn="9788408315179", titulo="Lo que oculta la tierra", autor="Leticia Sierra", generos=["Intriga"]), dict(ref="b-h2", titulo="Nada", autor="Carmen Laforet"), dict(ref="b-h3", titulo="Otro libro", autor="Z")])))
+    p.click("#tVa"); p.wait_for_selector("#va"); assert p.inner_text("#va") == "Importar 3"; va(p); L = {x["id"]: x for x in datos(p)["libros"]}
+    assert (L["b-h1"]["titulo"], L["b-h1"]["autor"], L["b-h1"]["ubicacion"]) == ("Lo que oculta la tierra", "Leticia Sierra", "Salón") and (L["b-h2"]["autor"], L["b-h2"]["estado"]) == ("Carmen Laforet", "leido") and L["b-h3"]["autor"] == "" and len(L) == 4

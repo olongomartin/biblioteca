@@ -12,6 +12,8 @@
 - **Incremental o total:** por defecto, incremental. Total (deja el dispositivo igual que la copia y borra lo que sobra) solo se ofrece con una copia completa (`todo`) o con el JSON de la versión 1; borra al final y solo si lo demás ha entrado bien.
 - **Plantilla para la IA** (`creaPlantilla()`): si cambias los campos de un libro, cambia también su `formato`.
 - **Datos por ISBN** (`consulta()`): Open Library, Inventaire y, si falta título o autor, Citoid de Wikipedia. Google Books solo con la clave de cada persona, guardada en su dispositivo (`P.google`); nunca en el código, las copias ni el chat. Muchos libros españoles salen sin autor o no salen.
+- **Fotos mezcladas:** `Lote.serie({files})` lee los códigos en el dispositivo y pasa el resto a `desde()` como portadas. Al arrastrar o pegar en la página se llama a `recibe()`.
+- **Huecos:** `Datos.leFalta()` dice qué falta. `creaCompletar()` prepara la lista para la IA; `ref` (el `id`) solo se acepta si el título o el ISBN cuadran.
 - **IA sin conexión directa:** `lote.js` prepara láminas numeradas e instrucciones, y casa la respuesta pegada por el campo `foto`. La app no llama a ninguna IA ni lleva claves.
 - `biblioteca_v1` (localStorage) es la versión 1: se lee una vez y no se borra.
 - El dominio `olongomartin.github.io` se comparte con otras apps: claves y cachés nuevas empiezan por `biblioteca`.

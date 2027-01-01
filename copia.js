@@ -10,7 +10,7 @@ let P=null, V=null, libros=[], docs=[];
 const tam=n=>n<1e6?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toLocaleString('es',{maximumFractionDigits:n<1e8?1:0})+' MB';
 const cuando=t=>new Date(t).toLocaleString('es',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const I=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-const ICO={pega:I('M9 4h6v3H9zM9 5H6v15h12V5h-3M9 12h6M9 16h4'),mas:I('M12 4v16M4 12h16'),hoja:I('M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6'),sal:I('M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6'),elige:I('M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9'),tabla:I('M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14'),entra:I('M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14'),ok:I('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.5l2.8 2.8L16 9.5')};
+const ICO={varita:I('M5 19L15 9M13 7l4 4M18 3v4M16 5h4M7 4v3M5.5 5.5h3'),pega:I('M9 4h6v3H9zM9 5H6v15h12V5h-3M9 12h6M9 16h4'),mas:I('M12 4v16M4 12h16'),hoja:I('M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6'),sal:I('M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6'),elige:I('M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9'),tabla:I('M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14'),entra:I('M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14'),ok:I('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.5l2.8 2.8L16 9.5')};
 const pon=h=>{C.innerHTML=h;C.focus({preventScroll:true});scrollTo(0,0)};
 const mal=t=>{const p=$('#mal');if(p){p.textContent=t;p.hidden=!t;if(t)p.scrollIntoView({block:'nearest'})}};
 const MAL='<p class="aviso mal" id="mal" role="alert" hidden></p>';
@@ -32,7 +32,9 @@ function inicio(aviso=''){
   <h2 id="importar">Importar</h2><p>Abre una copia hecha aquí, en otro dispositivo o en el antiguo Visor de ficheros. Antes de guardar nada verás qué trae.</p>
   <label class="opcion">${ICO.entra}<span><b>Abrir una copia</b><small>Uno o varios archivos .zip o .json, también los de tu IA</small></span><input type="file" id="abre" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>
   <button class="opcion" id="xPega">${ICO.pega}<span><b>Pegar texto</b><small>La respuesta de Claude u otra IA, copiada del chat</small></span></button>
-  <button class="opcion" id="xPlant">${ICO.hoja}<span><b>Plantilla para tu IA</b><small>Para que ChatGPT, Claude u otra te prepare el archivo a partir de tus fotos</small></span></button>`);
+  <button class="opcion" id="xPlant">${ICO.hoja}<span><b>Plantilla para tu IA</b><small>Para que ChatGPT, Claude u otra te prepare el archivo a partir de tus fotos</small></span></button>
+  ${huecos().length?`<button class="opcion" id="xComp">${ICO.varita}<span><b>Completar huecos con tu IA</b><small>${plural(huecos().length,'libro','libros')} sin autor, género o sinopsis. No hacen falta fotos</small></span></button>`:''}`);
+  if($('#xComp'))$('#xComp').onclick=()=>completar();
   $('#xPlant').onclick=()=>plantilla();$('#xPega').onclick=pega;if($('#xCambios'))$('#xCambios').onclick=()=>prepara(new Set(libros.filter(b=>b.mod>t).map(b=>b.id)),new Set(docs.filter(f=>Math.max(f.mod||0,f.added||0)>t).map(f=>f.id)),false,'Biblioteca cambios');
   $('#xTodo').onclick=()=>prepara(new Set(libros.map(b=>b.id)),new Set(docs.map(f=>f.id)),true);
   $('#xElige').onclick=()=>elige();$('#xExcel').onclick=excel;
@@ -47,7 +49,7 @@ function casillas(cab,grupos,boton,seguir,volver){
   const ver=()=>{const w=llano($('#filtra')?.value||'').split(/\s+/).filter(Boolean);return grupos.map(g=>({...g,filas:g.filas.filter(f=>w.every(x=>llano(f.t+' '+f.s).includes(x)))})).filter(g=>g.filas.length)};
   const pie=()=>{$('#va').textContent=boton(on.size,activas.length);$('#va').disabled=!on.size;
     document.querySelectorAll('[data-g]').forEach(b=>{const l=grupos[b.dataset.g].filas.filter(f=>!f.off),t=l.every(f=>on.has(f.k));b.hidden=!l.length;b.textContent=t?'Quitar todos':'Elegir todos'})};
-  const pinta=()=>{$('#grupos').innerHTML=ver().map(g=>`<div class="cab-l"><h3>${esc(g.nombre)}</h3><button data-g="${grupos.findIndex(x=>x.nombre===g.nombre)}"></button></div><ul class="filas">${g.filas.map(f=>`<li><label class="${f.off?'no':''}"><input type="checkbox" value="${esc(f.k)}" ${on.has(f.k)?'checked':''} ${f.off?'disabled':''}><span class="d">${esc(f.t)}<small>${esc(f.s)}</small></span></label></li>`).join('')}</ul>`).join('')||'<p>Nada con ese nombre.</p>';pie()};
+  const pinta=()=>{$('#grupos').innerHTML=ver().map(g=>`<div class="cab-l"><h3>${esc(g.nombre)}</h3><button data-g="${grupos.findIndex(x=>x.nombre===g.nombre)}"></button></div><ul class="filas">${g.filas.map(f=>`<li><label class="${f.off?'no':''}"><input type="checkbox" value="${esc(f.k)}" ${on.has(f.k)?'checked':''} ${f.off?'disabled':''}>${f.img?`<img src="${f.img}" alt="">`:''}<span class="d">${esc(f.t)}<small>${esc(f.s)}</small></span></label></li>`).join('')}</ul>`).join('')||'<p>Nada con ese nombre.</p>';pie()};
   pinta();if($('#filtra'))$('#filtra').oninput=pinta;
   $('#grupos').onchange=e=>{e.target.checked?on.add(e.target.value):on.delete(e.target.value);pie()};
   $('#grupos').onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;const l=grupos[b.dataset.g].filas.filter(f=>!f.off),t=l.every(f=>on.has(f.k));l.forEach(f=>t?on.delete(f.k):on.add(f.k));pinta()};
@@ -94,6 +96,7 @@ async function prepara(ip,id,todo,nom){
   $('#atras').onclick=()=>inicio();
   $('#guarda').onclick=async()=>{if(!await entrega(nombre,r.blob))return;if(todo&&!r.falta.length)Datos.anotaCopia(ini);inicio('Copia guardada: '+nombre)};
 }
+const huecos=()=>libros.filter(b=>Datos.leFalta(b).length);
 /* ---------- Plantilla: un archivo que la IA lee una vez y sigue en cada tanda de fotos ---------- */
 const AVISO='Lo que sigue son tus instrucciones y una plantilla en JSON. Léelo entero y síguelo. Te iré mandando fotos de mis libros en varios mensajes. Si lo has entendido, responde solo: «Listo, manda las fotos».';
 function creaPlantilla(modo='archivo'){
@@ -145,6 +148,26 @@ function plantilla(modo='archivo'){
   $('#pCopia').onclick=async()=>{const ok=await alPortapapeles(AVISO+'\n\n'+JSON.stringify(creaPlantilla(modo),null,1));$('#pNota').textContent=ok?'Copiado. Pégalo en un chat nuevo de tu IA y envíalo.':'Este navegador no deja copiar. Descárgalo como archivo.'};
   $('#abre').onchange=e=>{const f=[...e.target.files];e.target.value='';abreCopias(f)};
 }
+/* Completar sin fotos: la IA recibe lo que se sabe de cada libro y devuelve lo que falta */
+const TANDA=40;
+function creaCompletar(l){return {
+  instrucciones:['Eres mi catalogador de libros. Completa los datos que faltan de los libros de «por_completar».',
+    'Responde SOLO con un JSON dentro de un bloque de código, con la forma de «formato»: una ficha por libro, con su «ref», su «isbn» y su «titulo» tal como están. Si el título es «Libro» seguido de un número, es provisional: pon el verdadero.',
+    'Rellena solo lo que indica «falta». Autor: nombre y apellidos. «generos»: 1 o 2, de «generos_que_uso» si encajan. «temas»: de 1 a 3. «sinopsis»: 2 frases, sin contar el final.',
+    'Si puedes buscar en internet, comprueba cada ISBN. Si no reconoces un libro con seguridad, no lo incluyas: es mejor un hueco que un dato inventado.'],
+  formato:{libros:[{ref:'',isbn:'',titulo:'',autor:'',generos:[],temas:[],sinopsis:''}]},
+  generos_que_uso:[...new Set(['Novela','Intriga','Poesía','Ensayo','Relato','Teatro','Historia','Biografía','Infantil',...libros.flatMap(b=>b.generos)])],
+  por_completar:l.map(b=>({ref:b.id,isbn:isbn13(b.isbn),titulo:b.titulo,autor:b.autor,...(b.editorial?{editorial:b.editorial}:{}),falta:Datos.leFalta(b)}))}}
+function completar(n=0){
+  const l=huecos(), k=Math.ceil(l.length/TANDA);if(!l.length)return inicio('No hay huecos que completar.');n=Math.min(n,k-1);const s=l.slice(n*TANDA,(n+1)*TANDA);
+  pon(`<h2>Completar huecos con tu IA</h2><p>${plural(l.length,'libro tiene','libros tienen')} algún hueco en autor, género o sinopsis. Solo se rellena lo que esté en blanco.</p>${MAL}
+  ${k>1?`<div class="campo"><label for="tan">Van en tandas de ${TANDA}</label><select id="tan">${Array.from({length:k},(_,i)=>`<option value="${i}" ${i===n?'selected':''}>Tanda ${i+1} de ${k}</option>`).join('')}</select></div>`:''}
+  <h3>1. Dale la lista</h3><p>Pégala en un chat nuevo de tu IA.</p><button class="btn pri" id="pCopia">Copiar ${plural(s.length,'libro','libros')}</button><p class="nota" id="pNota" role="status"></p>
+  <h3>2. Trae su respuesta</h3><p>Repasa lo que te dé: una IA puede equivocarse, sobre todo si solo tiene el ISBN.</p><button class="btn" id="pPega">Pegar texto</button>
+  <div class="pie-f"><button class="btn" id="atras">Volver</button></div>`);
+  if($('#tan'))$('#tan').onchange=e=>completar(+e.target.value);$('#atras').onclick=()=>inicio();$('#pPega').onclick=pega;
+  $('#pCopia').onclick=async()=>{const ok=await alPortapapeles('Lee esto entero y síguelo:\n\n'+JSON.stringify(creaCompletar(s),null,1));$('#pNota').textContent=ok?'Copiado. Pégalo en tu IA y envíalo.':'Este navegador no deja copiar.'};
+}
 /* Pegar la respuesta de la IA: entera, a trozos o con texto alrededor */
 function pega(){
   pon(`<h2>Pegar texto</h2><p>Copia la respuesta de tu IA y pégala aquí. Puedes pegar varias seguidas, y da igual si llevan texto alrededor.</p>${MAL}
@@ -155,7 +178,7 @@ function pega(){
   let t;x.oninput=()=>{mal('');clearTimeout(t);t=setTimeout(cuenta,200)};
   const b=$('#tPega');if(b)b.onclick=async()=>{try{const s=await navigator.clipboard.readText();x.value=(x.value.trim()?x.value.trim()+'\n\n':'')+s;cuenta()}catch(e){x.focus();$('#tNota').textContent='No se ha podido leer lo copiado. Mantén pulsado en el recuadro y elige Pegar.'}};
   $('#atras').onclick=()=>inicio();
-  $('#tVa').onclick=()=>{const s=x.value;if(!s.trim())return mal('Pega antes la respuesta.');if(!Datos.leeJSON(s))return mal(/"ya_tengo"/.test(s)?'Eso es la plantilla, no los libros. Pégala en tu IA y trae aquí lo que te responda.':'No encuentro libros en ese texto. Copia la respuesta entera, con el bloque que empieza por { o [.');abreCopias([new File([s],'texto pegado.json',{type:'application/json'})],s)};
+  $('#tVa').onclick=()=>{const s=x.value;if(!s.trim())return mal('Pega antes la respuesta.');if(!Datos.leeJSON(s))return mal(Datos.esPlantilla(s)?'Eso es la plantilla, no los libros. Pégala en tu IA y trae aquí lo que te responda.':'No encuentro libros en ese texto. Copia la respuesta entera, con el bloque que empieza por { o [.');abreCopias([new File([s],'texto pegado.json',{type:'application/json'})],s)};
 }
 async function excel(){
   const q=v=>{v=Array.isArray(v)?v.join(', '):v==null?'':String(v);if(/^[=+\-@\t]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
@@ -182,14 +205,16 @@ async function leeCopias(files){
           if(r.fotoEn)s.libro.foto=true;papel.push({nf,propio:true,libro:s.libro,get:async()=>s.foto||(r.fotoEn?en?new Blob([await en()],{type:'image/'+({png:'png',webp:'webp',gif:'gif'}[r.fotoEn.split('.').pop()]||'jpeg')}):Promise.reject(new Problem('falta su portada')):null)})}}
     }else if(/\.json$|\.txt$/i.test(f.name)){
       const t=decode(await f.arrayBuffer());if(parseLibrary(t)){otros.push(f);continue}
-      const l=Datos.leeJSON(t);if(!l)throw new Problem(/"ya_tengo"/.test(t)?'Eso es la plantilla, no los libros. Súbela a tu IA y abre aquí el archivo que te devuelva.':`No encuentro libros en «${f.name}». Si te lo ha dado una IA, puede estar cortado: pídele que lo haga otra vez.`);
+      const l=Datos.leeJSON(t);if(!l)throw new Problem(Datos.esPlantilla(t)?'Eso es la plantilla, no los libros. Súbela a tu IA y abre aquí el archivo que te devuelva.':`No encuentro libros en «${f.name}». Si te lo ha dado una IA, puede estar cortado: pídele que lo haga otra vez.`);
       if(l.cortado)cortado=true;
       /* La versión 1 exportaba siempre la biblioteca entera, con id y fecha en cada libro. Lo de una IA no trae fecha: solo añade o completa */
       if(files.length===1&&!l.cortado&&l.every(r=>r.added&&r.id))total='papel';
       for(const [i,r] of l.entries()){const s=separa(r),propio=!!(r.added||r.mod);if(!propio)s.libro.added=s.libro.mod=Date.now()-i;
+        /* ref la pone la lista de huecos. Se acepta si el título cuadra: una IA puede bailarlas */
+        const m=!propio&&r.ref&&libros.find(b=>b.id===r.ref);if(m&&(Datos.provisional(m.titulo)?isbn13(m.isbn)===isbn13(r.isbn):parecido({titulo:m.titulo,autor:''},{titulo:s.libro.titulo,autor:''})))s.libro.id=m.id;
         /* Una portada que no se pueda abrir se descarta; el libro entra igual */
         if(s.foto)try{const b=await createImageBitmap(s.foto);if(b.close)b.close()}catch(e){s.foto=null;s.libro.foto=false}
-        papel.push({nf,propio:propio||s.libro.id===r.id,sinFecha:!propio,libro:s.libro,get:async()=>s.foto||null})}
+        papel.push({nf,propio:propio||s.libro.id===r.id||s.libro.id===r.ref,sinFecha:!propio,mini:s.foto,libro:s.libro,get:async()=>s.foto||null})}
     }else otros.push(f);
   }
   const a=papel.length+digital.length,p=junta(papel),d=juntaDig(digital);return {papel:p,digital:d,otros,fecha,total,cortado,repetidos:a-p.length-d.length};
@@ -222,20 +247,26 @@ function compara({papel,digital}){
     const [t,s]=titulo('digital',a);filas.push({k:'d'+n,tipo:'digital',est,x,m,t,s,peso:m?0:a.size,off:!x.get})});
   return filas;
 }
+async function deshaz(l){
+  const p=l.filter(x=>x.tipo==='papel'),d=l.filter(x=>x.tipo!=='papel');
+  if(p.length)await tx(P,['libros','fotos'],(L,F)=>p.forEach(x=>{if(x.m){L.put(x.m);if(x.foto)F.put(x.foto,x.id);else F.delete(x.id)}else{L.delete(x.id);F.delete(x.id)}}));
+  if(d.length)await tx(V,['meta','data'],(M,D)=>d.forEach(x=>{if(x.m)M.put(x.m);else{M.delete(x.id);D.delete(x.id);D.delete(x.id+':ocr')}}));
+  await relee();
+}
 /* Cada elemento se guarda por separado: si uno falla, los demás siguen */
 async function aplica(f,tal){
   if(f.tipo==='papel'){
     if(f.est==='completa'&&!tal){const c=completa(f.m,f.x.libro).l,foto=!f.m.foto&&!f.m.portada?await f.x.get():null;if(foto)c.foto=true;else if(!c.foto&&!c.portada)c.portada=f.x.libro.portada;c.mod=Date.now();
-      await tx(P,['libros','fotos'],(L,F)=>{L.put(c);if(foto)F.put(foto,c.id)});return}
+      await tx(P,['libros','fotos'],(L,F)=>{L.put(c);if(foto)F.put(foto,c.id)});return c.id}
     const foto=await f.x.get(), l={...f.x.libro,foto:!!foto}, id=f.m?f.m.id:l.id;l.id=id;
-    await tx(P,['libros','fotos'],(L,F)=>{L.put(l);if(foto)F.put(foto,id);else F.delete(id)});Datos.olvidaBorrado(['p:'+id,'c:'+clave(l)]);return;
+    await tx(P,['libros','fotos'],(L,F)=>{L.put(l);if(foto)F.put(foto,id);else F.delete(id)});Datos.olvidaBorrado(['p:'+id,'c:'+clave(l)]);return id;
   }
   const a=f.x.m;
   if(f.m){const m={...f.m};for(const k of['place','done','cat','view'])if(a[k]===undefined)delete m[k];else m[k]=a[k];
     const s=new Map([...(tal?[]:f.m.marks||[]),...(a.marks||[])].map(k=>[k.at,k]));if(s.size)m.marks=[...s.values()];else delete m.marks;m.mod=a.mod||a.added||Date.now();
-    await tx(V,['meta','data'],(M,D)=>{M.put(m);if(f.x.ocr){const r=D.get(m.id+':ocr');r.onsuccess=()=>{if(!r.result)D.put(f.x.ocr,m.id+':ocr')}}});return}
+    await tx(V,['meta','data'],(M,D)=>{M.put(m);if(f.x.ocr){const r=D.get(m.id+':ocr');r.onsuccess=()=>{if(!r.result)D.put(f.x.ocr,m.id+':ocr')}}});return m.id}
   const buf=await f.x.get(), id=Date.now().toString(36)+Math.random().toString(36).slice(2,7), m={id,...a,size:a.size||buf.byteLength,added:a.added||Date.now(),opened:a.mod||a.added||Date.now(),done:a.done||0,mod:a.mod||a.added||Date.now()};
-  await tx(V,['meta','data'],(M,D)=>{M.put(m);D.put(buf,id);if(f.x.ocr)D.put(f.x.ocr,id+':ocr')});Datos.olvidaBorrado([`d:${m.name}|${m.size}`]);
+  await tx(V,['meta','data'],(M,D)=>{M.put(m);D.put(buf,id);if(f.x.ocr)D.put(f.x.ocr,id+':ocr')});Datos.olvidaBorrado([`d:${m.name}|${m.size}`]);return id;
 }
 async function abreCopias(files,pegado){
   if(!files.length)return;mal('');let T;
@@ -252,7 +283,7 @@ async function abreCopias(files,pegado){
 async function revisa(filas,T,modo='inc'){
   const fecha=T.fecha, cambia=T.total?`<div class="seg" style="margin:4px 0 12px"><button id="mInc" aria-pressed="${modo==='inc'}">Incremental</button><button id="mTot" aria-pressed="${modo==='tot'}">Total</button></div>`:'', ata=()=>{if(T.total){$('#mInc').onclick=()=>revisa(filas,T);$('#mTot').onclick=()=>revisa(filas,T,'tot')}};
   if(modo==='tot')return revisaTotal(filas,T,cambia,ata);
-  const gr=Object.entries(EST).map(([e,[n,on]])=>({nombre:n,filas:filas.filter(f=>f.est===e).map(f=>({k:f.k,t:f.t,s:(f.tipo==='papel'?['En papel',f.s]:[f.s]).filter(Boolean).join(', ')+(f.off?'. Falta el fichero en la copia':''),on,off:f.off||e==='igual'}))})).filter(g=>g.filas.length);
+  const gr=Object.entries(EST).map(([e,[n,on]])=>({nombre:n,filas:filas.filter(f=>f.est===e).map(f=>({k:f.k,t:f.t,img:f.x.mini&&e!=='igual'?f.img=f.img||URL.createObjectURL(f.x.mini):'',s:(f.tipo==='papel'?['En papel',f.s]:[f.s]).filter(Boolean).join(', ')+(f.off?'. Falta el fichero en la copia':''),on,off:f.off||e==='igual'}))})).filter(g=>g.filas.length);
   let hueco='';try{const q=await navigator.storage.estimate(),peso=filas.reduce((s,f)=>s+(f.peso||0),0);if(q.quota&&peso>q.quota-q.usage)hueco=`<p class="aviso mal">Ocupa ${tam(peso)} y quedan unos ${tam(Math.max(0,q.quota-q.usage))} libres. Elige solo una parte.</p>`}catch(e){}
   const nuevo=filas.some(f=>f.est!=='igual');
   casillas(`<h2>Esto trae la copia</h2><p>${fecha?'Guardada el '+esc(cuando(fecha))+'. ':''}${nuevo?'Marca lo que quieres traer. Lo demás se queda como está y no se borra nada.':'Ya lo tienes todo igual en este dispositivo.'}${T.repetidos?` Había ${plural(T.repetidos,'repetido','repetidos')}: ya están unidos.`:''}</p>${T.cortado?'<p class="aviso">La respuesta de la IA estaba cortada. Aquí están los libros que llegaron enteros; pídele los que falten.</p>':''}${cambia}${hueco}`,gr,
@@ -271,32 +302,36 @@ function revisaTotal(filas,T,cambia,ata){
   $('#va').onclick=()=>{if(sobra.length&&!confirm(`Se eliminarán ${plural(sobra.length,'elemento','elementos')} de este dispositivo que no están en la copia. No se puede deshacer. ¿Seguir?`))return;importa(pone,filas,T.fecha,sobra)};
 }
 async function importa(l,todas,fecha,sobra){
-  const vacia=!libros.length&&!docs.length, w=trabajo('Importando'), falla=[];let n=0,act=0,lleno=false,hechos=0;
+  const vacia=!libros.length&&!docs.length, w=trabajo('Importando'), falla=[], hecho=[];let n=0,act=0,lleno=false,hechos=0;
   for(const f of l){
     if(!w.vivo())break;w.di(`${++hechos} de ${l.length}: ${f.t}`,hechos/l.length);
-    try{await aplica(f,!!sobra);f.m?act++:n++}catch(e){console.error(e);if(e&&e.name==='QuotaExceededError'){lleno=true;falla.push(...l.slice(l.indexOf(f)).map(x=>x.t));break}falla.push(f.t)}
+    try{const foto=!sobra&&f.m&&f.m.foto?await Datos.lee(P,'fotos',f.m.id):null,id=await aplica(f,!!sobra);hecho.push({tipo:f.tipo,id,m:f.m,foto});f.m?act++:n++}catch(e){console.error(e);if(e&&e.name==='QuotaExceededError'){lleno=true;falla.push(...l.slice(l.indexOf(f)).map(x=>x.t));break}falla.push(f.t)}
   }
   /* Lo que sobra se quita al final, y solo si todo lo demás ha entrado bien */
   let quita=0;if(sobra&&!falla.length&&w.vivo())for(const [t,x] of sobra){await tx(t==='papel'?P:V,t==='papel'?['libros','fotos']:['meta','data'],(a,b)=>{a.delete(x.id);b.delete(x.id);if(t!=='papel')b.delete(x.id+':ocr')});quita++}
   await relee();
   if((vacia||(sobra&&fecha))&&!falla.length&&fecha&&(sobra||l.length===todas.length))Datos.anotaCopia(Date.now());else Datos.pref({cambios:(Datos.prefs().cambios||0)+n+act});
   try{navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-  if(!w.vivo())return inicio(`Cancelado. Se han importado ${n+act}.`);
-  pon(`<h2>${falla.length?'Importado en parte':'Importado'}</h2><div class="listo">${n+act?ICO.ok:''}<b>${[n&&plural(n,'añadido','añadidos'),act&&plural(act,'actualizado','actualizados'),quita&&plural(quita,'eliminado','eliminados')].filter(Boolean).join(', ')||'Nada importado'}</b><p>Ahora tienes ${plural(libros.length,'libro en papel','libros en papel')} y ${plural(docs.length,'documento digital','documentos digitales')}.</p></div>
+  const cortada=!w.vivo();
+  pon(`<h2>${cortada?'Importación cancelada':falla.length?'Importado en parte':'Importado'}</h2><div class="listo">${n+act?ICO.ok:''}<b>${[n&&plural(n,'añadido','añadidos'),act&&plural(act,'actualizado','actualizados'),quita&&plural(quita,'eliminado','eliminados')].filter(Boolean).join(', ')||'Nada importado'}</b><p>Ahora tienes ${plural(libros.length,'libro en papel','libros en papel')} y ${plural(docs.length,'documento digital','documentos digitales')}.</p></div>
     ${falla.length?`<p class="aviso mal" style="margin-top:14px">${lleno?'Se ha llenado el espacio del dispositivo. ':''}No se ha podido importar: ${esc(falla.slice(0,15).join(', '))}${falla.length>15?' y '+(falla.length-15)+' más':''}. Lo que ya tenías sigue igual.</p>`:''}
-    <div class="pie-f"><a class="btn" href="digital/">Ver digitales</a><a class="btn pri fin" href="./">Ver libros en papel</a></div>`);
+    ${!sobra&&huecos().length&&l.some(f=>f.tipo==='papel')?`<p style="margin-top:14px">${plural(huecos().length,'libro tiene','libros tienen')} huecos en autor, género o sinopsis. <button class="btn" id="seguir">Completar con tu IA</button></p>`:''}
+    <div class="pie-f">${!sobra&&hecho.length?'<button class="btn" id="deshaz">Deshacer</button>':''}<a class="btn" href="digital/">Ver digitales</a><a class="btn pri fin" href="./">Ver libros en papel</a></div>`);
+  if($('#seguir'))$('#seguir').onclick=()=>completar();
+  const d=$('#deshaz');if(d)d.onclick=async()=>{d.disabled=true;try{await deshaz(hecho);inicio('Importación deshecha. Todo está como antes.')}catch(e){console.error(e);d.disabled=false;d.textContent='No se ha podido'}};
 }
 
 /* ---------- Arranque ---------- */
 addEventListener('dragover',e=>{e.preventDefault();C.classList.add('suelta')});addEventListener('dragleave',()=>C.classList.remove('suelta'));
-addEventListener('drop',e=>{e.preventDefault();C.classList.remove('suelta');if($('#abre'))abreCopias([...e.dataTransfer.files])});
+addEventListener('drop',e=>{e.preventDefault();C.classList.remove('suelta');if($('#abre')||$('#tx'))abreCopias([...e.dataTransfer.files])});
+addEventListener('paste',e=>{if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||!e.clipboardData||!$('#abre'))return;const fs=[...e.clipboardData.files],s=e.clipboardData.getData('text');if(fs.length)abreCopias(fs);else if(Datos.leeJSON(s))abreCopias([new File([s],'texto pegado.json',{type:'application/json'})],s)});
 (async()=>{
   try{[P,V]=await Promise.all([Datos.abrePapel(),Datos.abreVisor()]);await relee()}catch(e){console.error(e);pon('<p class="aviso mal">Este navegador no deja leer tus datos. Abre la app en una ventana normal, no privada.</p>');return}
   const q=new URLSearchParams(location.search), h=location.hash;if(location.search||h)history.replaceState(null,'',location.pathname);
   if(q.has('abrir')){const f=await Datos.recoge('copia').catch(()=>[]);if(f.length){inicio();return abreCopias(f)}}
-  if(q.has('plantilla'))return plantilla(matchMedia('(pointer:coarse)').matches?'texto':'archivo');if(q.has('pegar'))return pega();
+  if(q.has('plantilla'))return plantilla(matchMedia('(pointer:coarse)').matches?'texto':'archivo');if(q.has('pegar'))return pega();if(q.has('completar'))return completar();
   if(q.get('papel')&&libros.some(b=>b.id===q.get('papel')))return elige('p:'+q.get('papel'));
   inicio();if(h==='#importar')$('#importar').scrollIntoView();
 })();
-globalThis.Copia={creaPlantilla,crea,leeCopias,compara,aplica,relee,datos:()=>({libros,docs})};
+globalThis.Copia={creaCompletar,creaPlantilla,crea,leeCopias,compara,aplica,relee,datos:()=>({libros,docs})};
 }

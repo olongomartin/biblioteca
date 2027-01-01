@@ -49,23 +49,30 @@ async function laminas(){
   }
   return sal;
 }
-async function abreLote(){if(!L&&db)try{L=await pide(db.transaction('fotos').objectStore('fotos').get(':lote'))||null}catch(e){}L?envia():elige()}
+async function carga(){if(!L&&db)try{L=await pide(db.transaction('fotos').objectStore('fotos').get(':lote'))||null}catch(e){}return L}
+async function abreLote(){await carga()?envia():elige()}
+/* Prepara las fotos sin código. Si ya había portadas esperando, se suman a ellas */
+async function desde(files,sitio,modo='portadas'){
+  await carga();const suma=L&&L.modo==='portadas'&&modo==='portadas'?L.fotos:[], tope=Math.max(0,(modo==='lomos'?10:MAX)-suma.length), fs=files.slice(0,tope), ok=[], rotas=[];let vivo=true;
+  if(!fs.length)return envia(),di(`Ya hay ${suma.length} portadas esperando. Termina ese lote antes de añadir más.`);
+  hoja(cab('Preparando las fotos','')+'<div class="hoja-b"><p class="nota" id="nLote" role="status"></p></div>',{alCerrar:()=>{vivo=false}});
+  let n=Math.max(0,...suma.map(f=>f.n));
+  for(const [i,f] of fs.entries()){$('#nLote').textContent=`${i+1} de ${fs.length}`;try{ok.push({n:++n,blob:await reduce(f,modo==='lomos'?2000:700)})}catch(x){n--;rotas.push(f.name)}if(!vivo)return}
+  if(!ok.length){$('#nLote').textContent='No se ha podido leer ninguna de esas fotos. '+(rotas.some(heic)?HEIC:'');return}
+  L={modo,sitio:sitio||(suma.length?L.sitio:''),fotos:[...suma,...ok],t:Date.now()};try{await guardaL()}catch(x){/* sigue en memoria */}
+  envia();if(files.length>fs.length)di(`Caben ${MAX} por lote. Quedan ${files.length-fs.length} para el siguiente.`);else if(rotas.length)di(`${plural(rotas.length,'foto no se ha podido leer','fotos no se han podido leer')}.`);
+}
 function elige(){
   let modo='portadas';
-  hoja(cab('Muchos libros con una IA','Con la que uses: ChatGPT, Claude, Gemini… La app no se conecta a ella')+`<div class="hoja-b">
-    <div class="bloque"><p>¿Qué vas a fotografiar?</p><div class="seg"><button data-m="portadas" aria-pressed="true">Portadas</button><button data-m="lomos" aria-pressed="false">Estanterías</button></div><p class="nota" id="nModo"></p></div>
-    <div class="campo"><label for="lSitio">Dónde están (se pone en todos)</label><input id="lSitio" placeholder="Salón, estante 2" autocomplete="off"></div>
-    <p class="nota" id="nLote" role="status"></p></div>
+  hoja(cab('Elegir fotos','Todas de golpe')+`<div class="hoja-b">
+    <div class="bloque"><p>¿Qué vas a fotografiar?</p><div class="seg"><button data-m="portadas" aria-pressed="true">Libros sueltos</button><button data-m="lomos" aria-pressed="false">Estanterías</button></div><p class="nota" id="nModo"></p></div>
+    <div class="campo"><label for="lSitio">Dónde están (se pone en todos)</label><input id="lSitio" placeholder="Salón, estante 2" autocomplete="off"></div></div>
     <div class="hoja-p"><button class="btn" data-hacer="importa">Ya tengo la respuesta</button><label class="btn pri fin">Elegir fotos<input type="file" id="fLote" accept="image/*,.heic,.heif" multiple hidden></label></div>`);
-  const nota=()=>$('#nModo').textContent=modo==='lomos'?'Una foto por balda, de cerca y de frente, que se lean los lomos. Es lo más rápido, pero entran sin portada.':'Una foto por libro, con la portada llenando la imagen. Hazlas todas seguidas con la cámara y elígelas aquí de golpe. Cada una será la portada de su libro.';nota();
+  const nota=()=>$('#nModo').textContent=modo==='lomos'?'Una foto por balda, de cerca y de frente, que se lean los lomos. Es lo más rápido, pero entran sin portada.':'Una foto por libro: al código de barras, de cerca, o a la portada si no tiene. Pueden ir mezcladas: la app lee los códigos y aparta las portadas para pasárselas a tu IA.';nota();
   $$('[data-m]').forEach(b=>b.onclick=()=>{modo=b.dataset.m;$$('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b));nota()});
-  $('#fLote').onchange=async e=>{
-    const fs=[...e.target.files].slice(0,modo==='lomos'?10:MAX), de=e.target.files.length, sitio=$('#lSitio').value.trim(), n=$('#nLote'), ok=[];let mal=0;e.target.value='';if(!fs.length)return;
-    let vivo=true;alCerrar=()=>{vivo=false};
-    for(const [i,f] of fs.entries()){n.textContent=`Preparando ${i+1} de ${fs.length}…`;try{ok.push({n:ok.length+1,blob:await reduce(f,modo==='lomos'?2000:700)})}catch(x){mal++}if(!vivo)return}
-    if(!ok.length){n.textContent='No se ha podido leer ninguna de esas fotos. '+(fs.some(f=>heic(f.name))?HEIC:'');return}
-    L={modo,sitio,fotos:ok,t:Date.now()};try{await guardaL()}catch(x){/* sigue en memoria */}
-    envia();if(de>fs.length)di(`He cogido las ${fs.length} primeras. Haz otro lote con el resto.`);else if(mal)di(`${plural(mal,'foto no se ha podido leer','fotos no se han podido leer')}.`);
+  $('#fLote').onchange=e=>{
+    const fs=[...e.target.files], sitio=$('#lSitio').value.trim();e.target.value='';if(!fs.length)return;
+    if(modo==='lomos')desde(fs,sitio,'lomos');else serie({files:fs,sitio});
   };
 }
 function envia(){
@@ -112,26 +119,33 @@ function revisa(l){
 /* Chrome y Edge no abren las fotos HEIC del iPhone */
 const heic=n=>/\.hei[cf]$/i.test(n), HEIC='Las fotos .heic del iPhone no se abren en este navegador: pásalas por WhatsApp o por correo y llegarán en .jpg.';
 /* ---------- Varios códigos seguidos ---------- */
-function serie(){
-  const pc=!matchMedia('(any-pointer:coarse)').matches, M=new Map();let flujo=null,vivo=true,ult='';
-  hoja(cab(pc?'Varios códigos de barras':'Escanear varios',pc?'Con las fotos de las contraportadas que hiciste con el móvil':'Pasa los códigos uno tras otro. No hace falta esperar')+`<div class="hoja-b"><div class="visor" id="visor" ${pc?'hidden':''}><video id="vid" playsinline muted autoplay></video></div><p class="nota" id="nCam" role="status">${pc?'Elige todas las fotos de golpe: una por libro, con el código de barras de cerca.':'Abriendo la cámara…'}</p>
-    <div class="campo"><label for="sSitio">Dónde están (se pone en todos)</label><input id="sSitio" placeholder="Salón, estante 2" autocomplete="off"></div><ul class="filas" id="sLista"></ul></div>
-    <div class="hoja-p"><label class="btn">${pc?'Elegir fotos':'Usar fotos'}<input type="file" id="fSerie" accept="image/*,.heic,.heif" multiple hidden></label>${pc?'<button class="btn" id="sCam">Usar la cámara</button>':''}<button class="btn pri fin" id="sGuarda" disabled>Guardar</button></div>`,
-    {sucio:()=>M.size>0,alCerrar:()=>{vivo=false;if(flujo)flujo.getTracks().forEach(t=>t.stop())}});
+function serie(ini={}){
+  const pc=!!ini.files||!matchMedia('(any-pointer:coarse)').matches, M=new Map();let resto=[],leyendo=false,flujo=null,vivo=true,ult='';
+  hoja(cab(ini.files?'Libros de tus fotos':'Escanear códigos',pc?'Con las fotos que hiciste con el móvil':'Pasa los códigos uno tras otro. No hace falta esperar')+`<div class="hoja-b"><div class="visor" id="visor" ${pc?'hidden':''}><video id="vid" playsinline muted autoplay></video></div><p class="nota" id="nCam" role="status">${pc?'Elige todas las fotos de golpe: códigos de barras y portadas, mezclados.':'Abriendo la cámara…'}</p>
+    <div class="campo"><label for="sSitio">Dónde están (se pone en todos)</label><input id="sSitio" value="${esc(ini.sitio||'')}" placeholder="Salón, estante 2" autocomplete="off"></div><ul class="filas" id="sLista"></ul></div>
+    <div class="hoja-p"><label class="btn">${ini.files?'Más fotos':pc?'Elegir fotos':'Usar fotos'}<input type="file" id="fSerie" accept="image/*,.heic,.heif" multiple hidden></label>${pc&&!ini.files?'<button class="btn" id="sCam">Usar la cámara</button>':''}<button class="btn pri fin" id="sGuarda" disabled>Guardar</button></div>`,
+    {sucio:()=>M.size+resto.length>0,alCerrar:()=>{vivo=false;if(flujo)flujo.getTracks().forEach(t=>t.stop())}});
   const nota=t=>{if(vivo)$('#nCam').textContent=t};
   const lis=()=>{if(!vivo)return;const l=[...M].reverse();$('#sLista').innerHTML=l.map(([i,x])=>`<li><label>${x.d&&x.d.fotoBlob?`<img src="${x.u=x.u||URL.createObjectURL(x.d.fotoBlob)}" alt="">`:'<span class="mini"></span>'}<span class="d">${esc(x.d&&x.d.titulo||i)}<small>${esc(x.d&&x.d.titulo?x.d.autor:x.fin?'Sin datos. Se guarda con su ISBN para completarlo luego':'Buscando…')}</small></span></label><button class="btn" data-q="${i}" aria-label="Quitar ${esc(x.d&&x.d.titulo||i)}">Quitar</button></li>`).join('');
-    $('#sLista').querySelectorAll('li').forEach(x=>x.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px');$('#sGuarda').disabled=!M.size;$('#sGuarda').textContent=M.size?`Guardar ${M.size}`:'Guardar'};
+    $('#sLista').querySelectorAll('li').forEach(x=>x.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px');$('#sGuarda').disabled=leyendo||!(M.size+resto.length);$('#sGuarda').textContent=M.size?`Guardar ${M.size}`+(resto.length?' y seguir':''):resto.length?'Seguir con '+plural(resto.length,'portada','portadas'):'Guardar'};
   /* De dos en dos, para no saturar los buscadores */
   const cola=[];let yendo=0;const tira=()=>{while(yendo<2&&cola.length){const i=cola.shift(),x=M.get(i);if(!x)continue;yendo++;consulta(i).then(d=>{x.d=d&&!d.error?d:null}).catch(()=>{}).then(()=>{x.fin=true;yendo--;lis();tira()})}};
   const pon=i=>{if(M.has(i)){if(ult!==i)nota('Ese ya está en la lista.');ult=i;return}ult=i;const y=buscaIsbn(i);if(y){nota(`Ya lo tienes: «${corto(y.titulo)}».`);return}
     if(navigator.vibrate)navigator.vibrate(60);M.set(i,{fin:!navigator.onLine});nota(plural(M.size,'libro leído','libros leídos')+'. Siguiente.');if(navigator.onLine){cola.push(i);tira()}lis()};
   $('#sLista').onclick=e=>{const q=e.target.dataset.q;if(q){M.delete(q);ult='';lis()}};
-  $('#fSerie').onchange=async e=>{const fs=[...e.target.files];e.target.value='';const no=[];for(const [k,f] of fs.entries()){nota(`Leyendo ${k+1} de ${fs.length}…`);const i=await leeFoto(f);if(!vivo)return;if(i)pon(i);else no.push(f.name)}
-    nota(no.length?`No se lee el código en ${plural(no.length,'foto','fotos')}: ${no.slice(0,8).join(', ')}${no.length>8?'…':''}. ${no.some(heic)?HEIC:'Repítelas más de cerca o añade esos libros con su portada.'}`:`${plural(fs.length,'foto leída','fotos leídas')}.`)};
-  $('#sGuarda').onclick=async()=>{const sitio=$('#sSitio').value.trim();$('#sGuarda').disabled=true;
+  const fotos=async fs=>{
+    const rotas=[];let sin=0,antes=M.size;leyendo=true;lis();
+    for(const [k,f] of fs.entries()){nota(`Mirando foto ${k+1} de ${fs.length}…`);const i=await leeFoto(f);if(!vivo)return;if(i)pon(i);else if(i===null)rotas.push(f.name);else{resto.push(f);sin++}}
+    leyendo=false;lis();
+    /* Ni un código: son portadas, y se pasa directamente a ellas */
+    if(ini.files&&sin&&sin===fs.length&&!M.size)return desde(resto,$('#sSitio').value.trim());
+    nota([M.size>antes&&plural(M.size-antes,'código leído','códigos leídos'),fs.length-sin-rotas.length>M.size-antes&&'algunos ya los tenías',sin&&(sin===1?'1 foto sin código: se trata como portada':`${sin} fotos sin código: se tratan como portadas`)].filter(Boolean).join(', ')+'.'+(rotas.length?` No se abre ${rotas.slice(0,8).join(', ')}. ${rotas.some(heic)?HEIC:''}`:''));
+  };
+  $('#fSerie').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)fotos(fs)};
+  $('#sGuarda').onclick=async()=>{const sitio=$('#sSitio').value.trim(), faltan=[...M.values()].filter(x=>!x.d||!x.d.autor).length, otras=resto;$('#sGuarda').disabled=true;if(!M.size)return desde(otras,sitio);
     const l=[...M].map(([i,{d}])=>({titulo:`Libro ${i}`,idioma:'',...(d?{...d,fotoBlob:undefined,generos:[]}:{}),isbn:i,ubicacion:sitio,blob:d&&d.fotoBlob||null}));
-    try{const r=await mete(l);cierra(true);pinta();persiste();di(plural(r.nuevos,'libro añadido','libros añadidos'))}catch(e){di('No se han podido guardar. Puede que falte espacio.');$('#sGuarda').disabled=false}};
-  const cam=()=>camara(s=>{flujo=s},()=>vivo,nota,pon);if(pc)$('#sCam').onclick=()=>{$('#sCam').hidden=true;$('#visor').hidden=false;cam()};else cam();
+    try{const r=await mete(l);cierra(true);pinta();persiste();const m=plural(r.nuevos,'libro añadido','libros añadidos');if(otras.length){await desde(otras,sitio);di(m+'. Ahora, las portadas.')}else if(faltan)di(`${m}, ${faltan===1?'1 con huecos':faltan+' con huecos'}`,'Completar',()=>fuentes());else di(m)}catch(e){di('No se han podido guardar. Puede que falte espacio.');const g=$('#sGuarda');if(g)g.disabled=false}};
+  const cam=()=>camara(s=>{flujo=s},()=>vivo,nota,pon);if(ini.files)fotos(ini.files);else if(pc)$('#sCam').onclick=()=>{$('#sCam').hidden=true;$('#visor').hidden=false;cam()};else cam();
 }
-return {abre:abreLote,serie,instrucciones,laminas,lote:()=>L,pon:x=>{L=x}};
+return {abre:abreLote,fotos:elige,carga,serie,instrucciones,laminas,lote:()=>L,pon:x=>{L=x}};
 })();

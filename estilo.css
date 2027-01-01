@@ -180,3 +180,4 @@ header img{width:3.1rem;height:3.1rem;border-radius:11px;flex:none}
 .nota a{color:var(--laton)}
 .cop>h3{font-size:1.12rem;margin:20px 0 4px}.cop>h3+p{margin:0 0 10px;color:var(--tinta2);max-width:62ch}
 .cop>p.nota{margin:8px 0 14px}
+.sub{font-size:1.1rem;margin:16px 0 8px}.sub:first-child{margin-top:0}
