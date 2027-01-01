@@ -65,7 +65,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='3.2';
+const VERSION='3.3';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -279,7 +279,7 @@ function anade(){
     <label class="opcion">${I('M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6')}<span><b>Subir ficheros</b><small>PDF, EPUB, Word, PowerPoint, texto o imágenes</small></span><input type="file" id="fSube" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>
     <h3 style="margin:18px 0 8px">Muchos a la vez</h3>
     <button class="opcion" data-hacer="serie">${I('M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M12 8v8M8 12h8')}<span><b>Varios códigos de barras</b><small>Con la cámara, uno tras otro, o con fotos</small></span></button>
-    <button class="opcion" data-hacer="plantilla">${I('M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6')}<span><b>Con una plantilla para tu IA</b><small>Tu IA recibe las fotos y te devuelve un archivo para importar</small></span></button>
+    <button class="opcion" data-hacer="plantilla">${I('M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6')}<span><b>Con una plantilla para tu IA</b><small>Le mandas fotos y te devuelve un archivo, o un texto para pegar aquí</small></span></button>
     <button class="opcion" data-hacer="lote">${I('M4 7h3l2-3h6l2 3h3v13H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z')}<span><b>Con fotos elegidas aquí</b><small>La app las prepara y tú pegas la respuesta de tu IA. También estanterías enteras</small></span></button></div>`);
   $('#fSube').onchange=e=>{const fs=[...e.target.files];if(fs.length)sube(fs).catch(()=>di('No se han podido guardar. Puede que falte espacio.'))};
 }
@@ -332,14 +332,14 @@ function edita(b,ini={}){
     n.textContent='Buscando…';$('#bDatos').disabled=true;
     const d=await consulta(i);if(!vivo)return;
     $('#bDatos').disabled=false;
-    if(!d){n.textContent='No lo encuentro. Escribe el título y el autor a mano.';return}
+    if(!d){n.textContent='No está en los catálogos abiertos. Escribe el título y el autor, y haz una foto de la portada.';return}
     if(d.error){n.textContent='El buscador no responde ahora. Inténtalo luego o rellénalo a mano.';return}
     if(puso&&puso.i!==i){for(const k in puso.v)if(F[k].value===puso.v[k])F[k].value='';if(puso.f&&foto===puso.f)foto=undefined;if(puso.u&&url===puso.u){url='';$('#f_url').value=''}}
     if(!puso||puso.i!==i)puso={i,v:{}};
     let c=0;for(const k of['titulo','autor','editorial','anio','paginas','sinopsis'])if(d[k]&&(!F[k].value.trim()||(k==='titulo'&&/^Libro 97\d{11}$/.test(F.titulo.value)))){F[k].value=d[k];puso.v[k]=F[k].value;c++}
     if(nuevo&&d.idioma)F.idioma.value=d.idioma;
     if(!b.foto&&!foto&&!url&&(d.fotoBlob||d.portada)){if(d.fotoBlob)foto=puso.f=d.fotoBlob;else{url=puso.u=d.portada;$('#f_url').value=url}c++}
-    prev();n.textContent=c?'Datos encontrados. Repásalos antes de guardar.':'No hay nada nuevo que añadir.';
+    prev();n.textContent=c&&!F.autor.value.trim()?'Encontrado, pero sin autor. Complétalo a mano.':c?'Datos encontrados. Repásalos antes de guardar.':'No hay nada nuevo que añadir.';
   };
   $('#bDatos').onclick=()=>datos();
   F.isbn.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();datos()}};
@@ -362,24 +362,31 @@ function edita(b,ini={}){
 }
 function persiste(){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}
 
-/* ============ datos por ISBN: Google Books y Open Library ============ */
+/* ============ datos por ISBN, en catálogos abiertos y sin clave ============ */
 const IDIOMAS={es:'Español',spa:'Español',en:'Inglés',eng:'Inglés',fr:'Francés',fre:'Francés',pt:'Portugués',por:'Portugués',it:'Italiano',ita:'Italiano',de:'Alemán',ger:'Alemán',ca:'Catalán',cat:'Catalán',gl:'Gallego',glg:'Gallego',eu:'Euskera',baq:'Euskera'};
 async function pideJSON(u,ms=9000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
-const limpia=h=>{const d=new DOMParser().parseFromString(String(h||'').replace(/<br\s*\/?>|<\/p>/gi,'\n'),'text/html');return d.body.textContent.replace(/\n{3,}/g,'\n\n').trim()};
 const anioDe=s=>(String(s||'').match(/\b(1[4-9]|20)\d\d\b/)||[null])[0];
+/* Google Books no: sin clave da 0 consultas al día (visto el 01/01/2027). Inventaire crea la ficha del ISBN en su catálogo abierto si no la tenía */
+const QID={Q1321:'Español',Q1860:'Inglés',Q150:'Francés',Q5146:'Portugués',Q652:'Italiano',Q188:'Alemán',Q7026:'Catalán',Q9307:'Gallego',Q8752:'Euskera'};
+function deInventaire(j,i){
+  const T=j&&j.entities||{}, E=T[(j&&j.redirects||{})['isbn:'+i]||'isbn:'+i];if(!E||!E.claims)return {};
+  const v=(x,p)=>(x&&x.claims&&x.claims[p]||[]).map(y=>y&&y.value!==undefined?y.value:y), nom=u=>{const l=(T[u]||{}).labels||{};return l.es||l.en||Object.values(l)[0]||''};
+  const obras=v(E,'wdt:P629').map(u=>T[u]), img=(E.image||{}).url;
+  return {titulo:v(E,'wdt:P1476')[0]||(E.labels||{}).fromclaims||'',autor:[...new Set(obras.flatMap(o=>v(o,'wdt:P50')))].map(nom).filter(Boolean).join(', '),editorial:v(E,'wdt:P123').map(nom).filter(Boolean)[0]||'',
+    anio:anioDe(v(E,'wdt:P577')[0]),paginas:v(E,'wdt:P1104')[0]||'',idioma:QID[String(v(E,'wdt:P407')[0]||'').slice(3)]||'',portada:img?new URL(img,'https://inventaire.io').href:''};
+}
+function deOpenLibrary(j,i){const O=j&&j['ISBN:'+i];return O?{titulo:O.title||'',autor:(O.authors||[]).map(a=>a.name).join(', '),editorial:((O.publishers||[])[0]||{}).name||'',anio:anioDe(O.publish_date),paginas:O.number_of_pages||'',portada:(O.cover||{}).large||(O.cover||{}).medium||''}:{}}
+function deCitoid(j){const C=Array.isArray(j)&&j[0];return C&&C.itemType==='book'?{titulo:C.title||'',autor:(C.author||[]).map(a=>a.filter(Boolean).join(' ')).join(', '),editorial:C.publisher||'',anio:anioDe(C.date),paginas:parseInt(C.numPages)||'',idioma:IDIOMAS[String(C.language||'').slice(0,2)]||''}:{}}
 async function consulta(i){
-  const [g,o]=await Promise.allSettled([
-    pideJSON('https://www.googleapis.com/books/v1/volumes?country=ES&q=isbn:'+i),
-    pideJSON('https://openlibrary.org/api/books?format=json&jscmd=data&bibkeys=ISBN:'+i)]);
-  if(g.status==='rejected'&&o.status==='rejected')return {error:1};
-  const v=g.value&&g.value.items&&g.value.items.find(x=>((x.volumeInfo||{}).industryIdentifiers||[]).some(y=>isbn13(y.identifier)===i));
-  const G=v?v.volumeInfo:{}, O=o.value&&o.value['ISBN:'+i]||{};
-  if(!G.title&&!O.title)return g.status==='rejected'||o.status==='rejected'?{error:1}:null;
-  const d={titulo:G.title||O.title,autor:(G.authors||(O.authors||[]).map(a=>a.name)).join(', '),
-    editorial:G.publisher||((O.publishers||[])[0]||{}).name||'',anio:anioDe(G.publishedDate)||anioDe(O.publish_date),paginas:G.pageCount||O.number_of_pages||'',
-    sinopsis:limpia(G.description),idioma:IDIOMAS[G.language]||'',portada:''};
-  const p=(O.cover||{}).large||(O.cover||{}).medium||((G.imageLinks||{}).thumbnail||'').replace('&edge=curl','');
-  if(/^https?:/.test(p)){d.portada=p.replace(/^http:/,'https:');
+  let falla=false;const pide=(u,f,ms)=>pideJSON(u,ms).then(j=>f(j,i)).catch(e=>{if(e.message!=='404')falla=true;return {}});
+  const l=await Promise.all([pide('https://openlibrary.org/api/books?format=json&jscmd=data&bibkeys=ISBN:'+i,deOpenLibrary),
+    pide('https://inventaire.io/api/entities/by-uris?autocreate=true&relatives=wdt:P629|wdt:P50|wdt:P123&uris=isbn:'+i,deInventaire,15000)]);
+  const une=()=>{const d={titulo:'',autor:'',editorial:'',anio:'',paginas:'',sinopsis:'',idioma:'',portada:''};for(const x of l)for(const k in d)if(!d[k]&&x[k])d[k]=x[k];return d};
+  let d=une();
+  /* Los catálogos de bibliotecas, a través de Wikipedia, solo si falta lo principal: tardan más */
+  if(!d.titulo||!d.autor){l.push(await pide('https://es.wikipedia.org/api/rest_v1/data/citation/mediawiki/'+i,deCitoid,15000));d=une()}
+  if(!d.titulo)return falla?{error:1}:null;
+  if(/^https?:/.test(d.portada)){d.portada=d.portada.replace(/^http:/,'https:');
     /* Si el servidor lo permite, se guarda la imagen para verla sin conexión; si no, queda el enlace */
     try{const c=new AbortController(),t=setTimeout(()=>c.abort(),7000);const r=await fetch(d.portada,{signal:c.signal});const b=r.ok&&await r.blob();clearTimeout(t);if(b&&/^image\//.test(b.type)&&b.size>1500)d.fotoBlob=await reduce(b)}catch(e){}
   }
@@ -468,7 +475,6 @@ function camara(toma,vivo,nota,visto){
   }).catch(e=>sin(e&&e.name==='NotAllowedError'?'No hay permiso para usar la cámara. Actívalo en los ajustes del navegador, usa una foto o escribe el ISBN.':'No se ha podido abrir la cámara. Usa una foto del código o escribe el ISBN.'));
 }
 
-/* ============ listas pegadas (las copias van en copia.html) ============ */
 /* Añade los nuevos; en los que ya están, solo completa lo que falte */
 async function mete(l){
   const cambios=new Map(),ver=new Map(),ids=new Map(books.map(b=>[b.id,b]));
@@ -487,21 +493,6 @@ async function mete(l){
   if(cambios.size)await guarda([...cambios.values()]);
   return {nuevos,comp,igual};
 }
-function importa(){
-  hoja(cab('Pegar una lista','La que te devuelve una IA a partir de tus fotos')+`<div class="hoja-b">
-    <div class="campo"><label for="tJson">Pega aquí la respuesta</label><textarea id="tJson" spellcheck="false" placeholder='[ { "titulo": "…", "autor": "…" } ]'></textarea></div>
-    <p class="nota" id="nImp" role="status">Se suman a los que ya tienes. Si un libro ya está, solo se completan los datos que le falten.</p>
-    <p class="nota">¿Tienes un archivo de copia? <a href="copia.html">Ábrelo en Importar y exportar</a>.</p></div>
-    <div class="hoja-p"><button class="btn" data-hacer="cierra">Cancelar</button><button class="btn pri fin" id="bImp">Añadir</button></div>`);
-  $('#bImp').onclick=async()=>{
-    const n=$('#nImp'),t=$('#tJson').value;if(!t.trim()){n.textContent='Pega antes la lista.';return}
-    const l=leeJSON(t);if(!l){n.textContent='No encuentro libros en ese texto. Copia la respuesta entera, desde [ hasta ].';return}
-    $('#bImp').disabled=true;
-    try{const r=await mete(l);cierra(true);pinta();persiste();
-      di([plural(r.nuevos,'libro añadido','libros añadidos'),r.comp&&plural(r.comp,'completado','completados'),r.igual&&plural(r.igual,'ya estaba','ya estaban')].filter(Boolean).join(', '))}
-    catch(e){const b=$('#bImp');if(b){b.disabled=false;n.textContent='No se han podido guardar. Puede que falte espacio en el dispositivo.'}}
-  };
-}
 async function vacia(){
   if(!books.length)return di('La biblioteca ya está vacía.');
   if(!confirm(`Se borrarán ${plural(books.length,'libro','libros')} de este dispositivo. Guarda antes una copia.\n\n¿Vaciar la biblioteca?`))return;
@@ -518,10 +509,10 @@ function guia(){
     <h3>Añadir un libro</h3><ol><li>Pulsa el botón del <b>código de barras</b>, junto al buscador.</li><li>Enfoca el código de la contraportada.</li><li>Repasa los datos y pulsa <b>Guardar</b>.</li></ol><p>Si el libro no tiene código, pulsa <b>Añadir</b> y escríbelo a mano.</p>
     <h3>Fotos con el móvil, biblioteca en el ordenador</h3><p>El móvil solo hace de cámara: no hace falta abrir la app en él. Hay dos maneras.</p>
     <p><b>Con Claude en los dos sitios.</b> Lo más cómodo si entras con la misma cuenta en el móvil y en el ordenador:</p><ol>
-    <li><b>Ordenador:</b> en la app, <b>Añadir</b>, <b>Con una plantilla para tu IA</b>. Descárgala y súbela a un chat nuevo de claude.ai con el mensaje que te copia.</li>
+    <li><b>Ordenador:</b> en la app, <b>Añadir</b>, <b>Con una plantilla para tu IA</b>. Pulsa <b>Copiar todo</b> y pégalo en un chat nuevo de claude.ai.</li>
     <li><b>Móvil:</b> abre ese mismo chat en la app de Claude y ve mandando fotos de las portadas, unas 10 cada vez.</li>
-    <li><b>Ordenador:</b> descarga del chat el archivo que te prepara.</li>
-    <li><b>Ordenador:</b> en la app, <b>⋯</b>, <b>Importar y exportar</b>, <b>Abrir una copia</b>, y elige los archivos. Los repetidos los detecta la app.</li></ol>
+    <li><b>Ordenador:</b> descarga del chat el archivo que te prepara, o copia su respuesta.</li>
+    <li><b>Ordenador:</b> en la app, <b>⋯</b>, <b>Importar y exportar</b>. Pulsa <b>Abrir una copia</b> y elige los archivos, o <b>Pegar texto</b>. Los repetidos los detecta la app.</li></ol>
     <p><b>Pasando las fotos al ordenador.</b> Mejor si casi todos tienen código de barras:</p><ol>
     <li><b>Móvil:</b> haz una foto por libro. Si tiene código de barras, al código, de cerca. Si no, a la portada.</li>
     <li><b>Móvil:</b> pásalas al ordenador. Lo más fácil es mandártelas a ti mismo por WhatsApp o por correo.</li>
@@ -555,7 +546,7 @@ function menu(si){
   m.innerHTML=`<button data-hacer="guia">Guía</button><button data-hacer="copia">Importar y exportar</button><hr>
   <button data-hacer="tema">Aspecto <span>${{claro:'Claro',oscuro:'Oscuro'}[P.tema]||'Automático'}</span></button><button data-hacer="letra">Letra <span>${P.letra==='grande'?'Grande':'Normal'}</span></button><button data-hacer="comparte">Compartir la app</button><hr><button data-hacer="vacia" style="color:var(--rojo)">Vaciar los libros en papel</button>`;
 }
-const HACER={plantilla:()=>{location.href='copia.html?plantilla'},serie:()=>Lote.serie(),lote:()=>Lote.abre(),cierra,guia,importa,copia:()=>{location.href='copia.html'},comparte,vacia,escanea:()=>escanea(),nuevo:()=>edita(null),
+const HACER={plantilla:()=>{location.href='copia.html?plantilla'},serie:()=>Lote.serie(),lote:()=>Lote.abre(),cierra,guia,importa:()=>{location.href='copia.html?pegar'},copia:()=>{location.href='copia.html'},comparte,vacia,escanea:()=>escanea(),nuevo:()=>edita(null),
   nuevoBusca:()=>{const q=busca.trim(),i=isbn13(q);edita(null,i?{isbn:i}:{titulo:q})},
   limpia:()=>{busca='';$('#q').value='';estado='';generos.clear();pinta()},
   luego:()=>{pref({luego:Date.now()+3*DIA});pintaAvisos()},

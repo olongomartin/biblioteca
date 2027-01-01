@@ -60,7 +60,7 @@ def test_vaciar_no_resucita_y_se_deshace(ctx, web):
     p = abre(ctx, web, VIEJOS); p.on("dialog", lambda d: d.accept())
     p.click("#menuBtn"); p.click("[data-hacer=vacia]"); p.wait_for_selector(".vacio")
     p.reload(); p.wait_for_selector(".vacio")
-    p.evaluate("importa()"); p.fill("#tJson", json.dumps(VIEJOS)); p.click("#bImp"); p.wait_for_selector(".ficha")
+    p.evaluate("async t=>{await mete(leeJSON(t));pinta()}", json.dumps(VIEJOS)); p.wait_for_selector(".ficha")
     p.click("#menuBtn"); p.click("[data-hacer=vacia]"); p.wait_for_selector(".vacio")
     p.click("#tostada button"); p.wait_for_selector(".ficha")
     assert p.evaluate("fotoDe('seed-nemo').then(b=>b.size)") > 0
@@ -129,7 +129,7 @@ def test_lector_en_imagenes_dificiles(ctx, web):
 def test_escanear_con_camara(ctx, web):
     p = abre(ctx, web)
     p.click("#escaneaBtn"); p.wait_for_selector("text=Datos encontrados", timeout=15000)
-    assert p.input_value("#f_titulo") == "Nemo" and p.input_value("#f_sinopsis") == "Un hombre calla."
+    assert p.input_value("#f_titulo") == "Nemo" and p.input_value("#f_autor") == "Gonzalo Hidalgo Bayal"
     p.click("#bGuarda"); p.wait_for_selector(".ficha")
     p.click("#tostada button"); p.wait_for_selector("text=Ya tienes este libro", timeout=15000)
 

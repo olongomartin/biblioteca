@@ -10,7 +10,7 @@ let P=null, V=null, libros=[], docs=[];
 const tam=n=>n<1e6?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toLocaleString('es',{maximumFractionDigits:n<1e8?1:0})+' MB';
 const cuando=t=>new Date(t).toLocaleString('es',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const I=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-const ICO={mas:I('M12 4v16M4 12h16'),hoja:I('M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6'),sal:I('M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6'),elige:I('M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9'),tabla:I('M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14'),entra:I('M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14'),ok:I('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.5l2.8 2.8L16 9.5')};
+const ICO={pega:I('M9 4h6v3H9zM9 5H6v15h12V5h-3M9 12h6M9 16h4'),mas:I('M12 4v16M4 12h16'),hoja:I('M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6'),sal:I('M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6'),elige:I('M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9'),tabla:I('M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14'),entra:I('M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14'),ok:I('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.5l2.8 2.8L16 9.5')};
 const pon=h=>{C.innerHTML=h;C.focus({preventScroll:true});scrollTo(0,0)};
 const mal=t=>{const p=$('#mal');if(p){p.textContent=t;p.hidden=!t;if(t)p.scrollIntoView({block:'nearest'})}};
 const MAL='<p class="aviso mal" id="mal" role="alert" hidden></p>';
@@ -31,8 +31,9 @@ function inicio(aviso=''){
   <button class="opcion" id="xExcel" ${total?'':'disabled'}>${ICO.tabla}<span><b>Lista para Excel</b><small>Solo los datos, en una tabla. No sirve como copia</small></span></button>
   <h2 id="importar">Importar</h2><p>Abre una copia hecha aquí, en otro dispositivo o en el antiguo Visor de ficheros. Antes de guardar nada verás qué trae.</p>
   <label class="opcion">${ICO.entra}<span><b>Abrir una copia</b><small>Uno o varios archivos .zip o .json, también los de tu IA</small></span><input type="file" id="abre" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>
+  <button class="opcion" id="xPega">${ICO.pega}<span><b>Pegar texto</b><small>La respuesta de Claude u otra IA, copiada del chat</small></span></button>
   <button class="opcion" id="xPlant">${ICO.hoja}<span><b>Plantilla para tu IA</b><small>Para que ChatGPT, Claude u otra te prepare el archivo a partir de tus fotos</small></span></button>`);
-  $('#xPlant').onclick=plantilla;if($('#xCambios'))$('#xCambios').onclick=()=>prepara(new Set(libros.filter(b=>b.mod>t).map(b=>b.id)),new Set(docs.filter(f=>Math.max(f.mod||0,f.added||0)>t).map(f=>f.id)),false,'Biblioteca cambios');
+  $('#xPlant').onclick=()=>plantilla();$('#xPega').onclick=pega;if($('#xCambios'))$('#xCambios').onclick=()=>prepara(new Set(libros.filter(b=>b.mod>t).map(b=>b.id)),new Set(docs.filter(f=>Math.max(f.mod||0,f.added||0)>t).map(f=>f.id)),false,'Biblioteca cambios');
   $('#xTodo').onclick=()=>prepara(new Set(libros.map(b=>b.id)),new Set(docs.map(f=>f.id)),true);
   $('#xElige').onclick=()=>elige();$('#xExcel').onclick=excel;
   $('#abre').onchange=e=>{const f=[...e.target.files];e.target.value='';abreCopias(f)};
@@ -94,24 +95,26 @@ async function prepara(ip,id,todo,nom){
   $('#guarda').onclick=async()=>{if(!await entrega(nombre,r.blob))return;if(todo&&!r.falta.length)Datos.anotaCopia(ini);inicio('Copia guardada: '+nombre)};
 }
 /* ---------- Plantilla: un archivo que la IA lee una vez y sigue en cada tanda de fotos ---------- */
-const AVISO='Lee entero el archivo adjunto y sigue sus instrucciones. Te iré mandando fotos de mis libros en varios mensajes. Por cada tanda, dame un archivo .json para descargar. Si lo has entendido, responde solo: «Listo, manda las fotos».';
-function creaPlantilla(){
+const AVISO='Lo que sigue son tus instrucciones y una plantilla en JSON. Léelo entero y síguelo. Te iré mandando fotos de mis libros en varios mensajes. Si lo has entendido, responde solo: «Listo, manda las fotos».';
+function creaPlantilla(modo='archivo'){
+  const texto=modo==='texto';
   const gen=[...new Set(['Novela','Intriga','Memoria histórica','Saga familiar','Narrativa contemporánea','Poesía','Ensayo','Relato','Teatro','Historia','Biografía','Infantil','Cómic','Ciencia','Viajes','Arte','Cocina',...libros.flatMap(b=>b.generos)])];
   return {
     que_es:'Plantilla de «Mi biblioteca» para que una IA catalogue libros a partir de fotos y devuelva archivos que la app pueda importar.',
     instrucciones:[
       'Eres mi catalogador de libros. Te mandaré fotos en varias tandas. Cada foto puede ser una portada, una contraportada, un código de barras o una balda con lomos.',
       'Si varias fotos son del mismo libro (portada y contraportada, por ejemplo), haz una sola ficha.',
-      'En cada tanda crea un archivo descargable llamado libros-AAAA-MM-DD-N.json, donde N es el número de tanda. Sigue exactamente la forma de «formato». Si no puedes crear archivos, escribe el JSON completo en un bloque de código.',
-      'Cada archivo es incremental: lleva solo los libros nuevos de esa tanda. Si te pido «el total», crea libros-total.json con todos los de este chat, una vez cada uno.',
+      texto?'En cada tanda responde con el JSON completo dentro de un único bloque de código, para que yo lo copie con un toque. Sigue exactamente la forma de «formato». Si no cabe entero, para al terminar una ficha y sigue en otro bloque cuando te diga «sigue». Si te pido «un archivo», crea libros-AAAA-MM-DD-N.json.'
+        :'En cada tanda crea un archivo descargable llamado libros-AAAA-MM-DD-N.json, donde N es el número de tanda. Sigue exactamente la forma de «formato». Si no puedes crear archivos, o si te pido «en texto», escribe el JSON completo en un único bloque de código, con «portada» en "".',
+      'Cada entrega es incremental: lleva solo los libros nuevos de esa tanda. Si te pido «el total», dame todos los de este chat, una vez cada uno.',
       'No incluyas los libros de «ya_tengo» ni los que ya hayas puesto en otra tanda. Compara por ISBN y, si no hay, por título y autor, sin fijarte en mayúsculas, tildes ni en el orden de nombre y apellidos. Dime cuáles has saltado.',
       'Si es otra edición de un libro que ya tengo (ISBN distinto), no lo decidas tú: inclúyelo y dímelo.',
       'Escribe título y autor como se leen, sin poner todo en mayúsculas. Autor: nombre y apellidos; si hay varios, separados por comas.',
       'No inventes nada. Lo que no sepas con seguridad se queda en blanco: "" en los textos, null en los números y [] en las listas. Lee el ISBN solo si se ve; son 13 cifras (o 10 en libros antiguos).',
       '«generos»: 1 o 2, de la lista «generos_que_uso» si encajan. «temas»: de 1 a 3. «sinopsis»: 2 frases, solo si conoces el libro.',
-      '«portada»: si puedes ejecutar código, usa la foto de la portada que te he mandado: enderézala, recórtala al libro, redúcela a 500 píxeles de ancho en JPEG de calidad 70 y ponla como data:image/jpeg;base64,… Si no puedes ejecutar código, déjala en "". No escribas nunca un base64 de memoria ni uses portadas de internet.',
+      texto?'«portada»: déjala siempre en "". En texto no caben las imágenes.':'«portada»: si puedes ejecutar código, usa la foto de la portada que te he mandado: enderézala, recórtala al libro, redúcela a 500 píxeles de ancho en JPEG de calidad 70 y ponla como data:image/jpeg;base64,… Si no puedes ejecutar código, déjala en "". No escribas nunca un base64 de memoria ni uses portadas de internet.',
       'No añadas otros campos, ni «id» ni fechas: los pone la app.',
-      'Antes de darme el archivo, comprueba que es un JSON válido y que hay una ficha por libro. Después escribe solo: cuántos libros lleva, cuáles has saltado por repetidos y de cuáles tienes dudas.'
+      'Antes de entregarlo, comprueba que es un JSON válido y que hay una ficha por libro. Después escribe solo: cuántos libros lleva, cuáles has saltado por repetidos y de cuáles tienes dudas.'
     ],
     formato:{formato:'biblioteca-lote',version:1,libros:[{titulo:'',autor:'',editorial:'',coleccion:'',anio:null,paginas:null,idioma:'',generos:[],temas:[],sinopsis:'',isbn:'',ubicacion:'',portada:''}]},
     ejemplo_de_ficha:{titulo:'Nada',autor:'Carmen Laforet',editorial:'Destino',coleccion:'',anio:null,paginas:null,idioma:'Español',generos:['Novela'],temas:['posguerra','Barcelona'],sinopsis:'',isbn:'',ubicacion:'',portada:''},
@@ -120,19 +123,39 @@ function creaPlantilla(){
     fecha:hoy()
   };
 }
-function plantilla(){
-  pon(`<h2>Plantilla para tu IA</h2><p>Se la das una vez y luego solo le mandas fotos. Te devuelve archivos para importar aquí.</p>${MAL}
-  <h3>1. Dale la plantilla</h3><p>Abre un chat nuevo en tu IA, sube el archivo y pega el mensaje. ${libros.length?`Lleva la lista de tus ${plural(libros.length,'libro','libros')}, para que no los repita.`:'Aquí aún no hay libros: si tu biblioteca está en otro dispositivo, descárgala mejor desde allí, para que sepa cuáles ya tienes.'}</p>
-  <p style="display:flex;flex-wrap:wrap;gap:10px"><button class="btn pri" id="pBaja">Descargar plantilla</button><button class="btn" id="pCopia">Copiar el mensaje</button></p>
-  <h3>2. Mándale las fotos</h3><p>Una portada por foto, unas 10 cada vez. Con Claude puedes mandarlas desde el móvil, en ese mismo chat, y seguir luego en el ordenador.</p>
-  <h3>3. Importa lo que te dé</h3><p>Descarga los archivos .json y ábrelos aquí, uno o varios a la vez. Da igual si alguno repite libros: la app los junta y no toca lo que ya hayas escrito tú.</p>
-  <label class="btn">Abrir archivos<input type="file" id="abre" multiple accept=".json,.zip,.txt,application/json,application/zip" hidden></label>
-  <p class="nota" style="margin-top:16px">Si el chat se hace largo o la IA empieza a fallar, abre otro con una plantilla recién descargada: ya llevará los libros que hayas importado.</p>
+async function alPortapapeles(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){}
+  const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}a.remove();return ok;
+}
+function plantilla(modo='archivo'){
+  const texto=modo==='texto';
+  pon(`<h2>Plantilla para tu IA</h2><p>Se la das una vez y luego solo le mandas fotos. Vale cualquier IA que lea imágenes.</p>${MAL}
+  <h3>1. Elige cómo quieres la respuesta</h3><div class="seg"><button data-modo="archivo" aria-pressed="${!texto}">En un archivo</button><button data-modo="texto" aria-pressed="${texto}">En texto</button></div>
+  <p class="nota">${texto?'Copias su respuesta y la pegas aquí. Es lo más sencillo desde el móvil, pero los libros entran sin portada.':'Lo descargas del chat y lo abres aquí. Trae también las portadas, si tu IA sabe prepararlas.'}</p>
+  <h3>2. Dale la plantilla</h3><p>Copia todo y pégalo en un chat nuevo. ${libros.length?`Lleva la lista de tus ${plural(libros.length,'libro','libros')}, para que no los repita.`:'Aquí aún no hay libros: si tu biblioteca está en otro dispositivo, hazlo mejor desde allí, para que sepa cuáles ya tienes.'}</p>
+  <p style="display:flex;flex-wrap:wrap;gap:10px"><button class="btn pri" id="pCopia">Copiar todo</button><button class="btn" id="pBaja">Descargar como archivo</button></p><p class="nota" id="pNota" role="status">Incluye las instrucciones y la plantilla.</p>
+  <h3>3. Mándale las fotos</h3><p>Una portada por foto, unas 10 cada vez. Con Claude puedes mandarlas desde el móvil, en ese mismo chat, y seguir luego en el ordenador.</p>
+  <h3>4. Trae lo que te dé</h3><p>Da igual si repite libros: la app los junta y no toca lo que ya hayas escrito tú.</p>
+  <p style="display:flex;flex-wrap:wrap;gap:10px"><button class="btn ${texto?'pri':''}" id="pPega">Pegar texto</button><label class="btn ${texto?'':'pri'}">Abrir archivos<input type="file" id="abre" multiple accept=".json,.zip,.txt,application/json,application/zip" hidden></label></p>
+  <p class="nota" style="margin-top:16px">Si el chat se hace largo o la IA empieza a fallar, abre otro y copia la plantilla de nuevo: ya llevará los libros que hayas importado.</p>
   <div class="pie-f"><button class="btn" id="atras">Volver</button></div>`);
-  $('#atras').onclick=()=>inicio();
-  $('#pBaja').onclick=()=>entrega(`plantilla-biblioteca-${hoy()}.json`,new Blob([JSON.stringify(creaPlantilla(),null,1)],{type:'application/json'}));
-  $('#pCopia').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText(AVISO)}catch(e){const a=document.createElement('textarea');a.value=AVISO;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{ok=document.execCommand('copy')}catch(x){ok=false}a.remove()}$('#pCopia').textContent=ok?'Mensaje copiado':'No se ha podido copiar'};
+  $('#atras').onclick=()=>inicio();$('#pPega').onclick=pega;
+  C.querySelectorAll('[data-modo]').forEach(b=>b.onclick=()=>plantilla(b.dataset.modo));
+  $('#pBaja').onclick=async()=>{if(await entrega(`plantilla-biblioteca-${hoy()}.json`,new Blob([JSON.stringify(creaPlantilla(modo),null,1)],{type:'application/json'})))$('#pNota').textContent='Sube el archivo a un chat nuevo y escribe: «Sigue las instrucciones del archivo».'};
+  $('#pCopia').onclick=async()=>{const ok=await alPortapapeles(AVISO+'\n\n'+JSON.stringify(creaPlantilla(modo),null,1));$('#pNota').textContent=ok?'Copiado. Pégalo en un chat nuevo de tu IA y envíalo.':'Este navegador no deja copiar. Descárgalo como archivo.'};
   $('#abre').onchange=e=>{const f=[...e.target.files];e.target.value='';abreCopias(f)};
+}
+/* Pegar la respuesta de la IA: entera, a trozos o con texto alrededor */
+function pega(){
+  pon(`<h2>Pegar texto</h2><p>Copia la respuesta de tu IA y pégala aquí. Puedes pegar varias seguidas, y da igual si llevan texto alrededor.</p>${MAL}
+  <div class="campo"><textarea id="tx" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Respuesta de la IA" style="min-height:15rem"></textarea></div>
+  ${navigator.clipboard&&navigator.clipboard.readText?'<button class="btn" id="tPega">Pegar lo copiado</button>':''}<p class="nota" id="tNota" role="status"></p>
+  <div class="pie-f"><button class="btn" id="atras">Volver</button><button class="btn pri fin" id="tVa">Revisar libros</button></div>`);
+  const x=$('#tx'), cuenta=()=>{const l=x.value.trim()?Datos.leeJSON(x.value):null;$('#tNota').textContent=l?plural(l.length,'libro encontrado','libros encontrados')+(l.cortado?'. La respuesta está cortada: el último no ha llegado entero.':'.'):x.value.trim()?'Aún no veo ningún libro en ese texto.':''};
+  let t;x.oninput=()=>{mal('');clearTimeout(t);t=setTimeout(cuenta,200)};
+  const b=$('#tPega');if(b)b.onclick=async()=>{try{const s=await navigator.clipboard.readText();x.value=(x.value.trim()?x.value.trim()+'\n\n':'')+s;cuenta()}catch(e){x.focus();$('#tNota').textContent='No se ha podido leer lo copiado. Mantén pulsado en el recuadro y elige Pegar.'}};
+  $('#atras').onclick=()=>inicio();
+  $('#tVa').onclick=()=>{const s=x.value;if(!s.trim())return mal('Pega antes la respuesta.');if(!Datos.leeJSON(s))return mal(/"ya_tengo"/.test(s)?'Eso es la plantilla, no los libros. Pégala en tu IA y trae aquí lo que te responda.':'No encuentro libros en ese texto. Copia la respuesta entera, con el bloque que empieza por { o [.');abreCopias([new File([s],'texto pegado.json',{type:'application/json'})],s)};
 }
 async function excel(){
   const q=v=>{v=Array.isArray(v)?v.join(', '):v==null?'':String(v);if(/^[=+\-@\t]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
@@ -147,7 +170,7 @@ const EST={nuevo:['Nuevos',true],reciente:['Más recientes en la copia',true],co
 const sinFecha=b=>{const {id,mod,added,foto,portada,...r}=b;return JSON.stringify(r)+!!(foto||portada)};
 const lectura=m=>JSON.stringify([m.place||null,m.done||0,m.cat||'',(m.marks||[]).map(k=>k.at).sort()]);
 async function leeCopias(files){
-  const papel=[],digital=[],otros=[];let fecha=0,total='';
+  const papel=[],digital=[],otros=[];let fecha=0,total='',cortado=false;
   for(const [nf,f] of files.entries()){
     if(/\.zip$/i.test(f.name)||/zip/.test(f.type)){
       const z=await zipReader(f), donde=[...z.keys()].find(k=>k===PAPEL||k.endsWith('/'+PAPEL)), R=await readCopy(z);
@@ -160,15 +183,16 @@ async function leeCopias(files){
     }else if(/\.json$|\.txt$/i.test(f.name)){
       const t=decode(await f.arrayBuffer());if(parseLibrary(t)){otros.push(f);continue}
       const l=Datos.leeJSON(t);if(!l)throw new Problem(/"ya_tengo"/.test(t)?'Eso es la plantilla, no los libros. Súbela a tu IA y abre aquí el archivo que te devuelva.':`No encuentro libros en «${f.name}». Si te lo ha dado una IA, puede estar cortado: pídele que lo haga otra vez.`);
+      if(l.cortado)cortado=true;
       /* La versión 1 exportaba siempre la biblioteca entera, con id y fecha en cada libro. Lo de una IA no trae fecha: solo añade o completa */
-      if(files.length===1&&l.every(r=>r.added&&r.id))total='papel';
+      if(files.length===1&&!l.cortado&&l.every(r=>r.added&&r.id))total='papel';
       for(const [i,r] of l.entries()){const s=separa(r),propio=!!(r.added||r.mod);if(!propio)s.libro.added=s.libro.mod=Date.now()-i;
         /* Una portada que no se pueda abrir se descarta; el libro entra igual */
         if(s.foto)try{const b=await createImageBitmap(s.foto);if(b.close)b.close()}catch(e){s.foto=null;s.libro.foto=false}
         papel.push({nf,propio:propio||s.libro.id===r.id,sinFecha:!propio,libro:s.libro,get:async()=>s.foto||null})}
     }else otros.push(f);
   }
-  const a=papel.length+digital.length,p=junta(papel),d=juntaDig(digital);return {papel:p,digital:d,otros,fecha,total,repetidos:a-p.length-d.length};
+  const a=papel.length+digital.length,p=junta(papel),d=juntaDig(digital);return {papel:p,digital:d,otros,fecha,total,cortado,repetidos:a-p.length-d.length};
 }
 /* Repetidos dentro de los archivos abiertos (copias que se solapan, tandas de la IA): queda el más reciente, con los huecos rellenos por los otros.
    Dos ejemplares del mismo libro en una misma copia se respetan: tienen id distinto */
@@ -213,10 +237,10 @@ async function aplica(f,tal){
   const buf=await f.x.get(), id=Date.now().toString(36)+Math.random().toString(36).slice(2,7), m={id,...a,size:a.size||buf.byteLength,added:a.added||Date.now(),opened:a.mod||a.added||Date.now(),done:a.done||0,mod:a.mod||a.added||Date.now()};
   await tx(V,['meta','data'],(M,D)=>{M.put(m);D.put(buf,id);if(f.x.ocr)D.put(f.x.ocr,id+':ocr')});Datos.olvidaBorrado([`d:${m.name}|${m.size}`]);
 }
-async function abreCopias(files){
+async function abreCopias(files,pegado){
   if(!files.length)return;mal('');let T;
   const w=trabajo('Leyendo la copia');
-  try{T=await leeCopias(files)}catch(e){console.error(e);if(w.vivo()){inicio();mal(e instanceof Problem?e.message:'No se ha podido leer ese archivo. Puede estar dañado o a medio descargar.')}return}
+  try{T=await leeCopias(files)}catch(e){console.error(e);if(w.vivo()){if(pegado){pega();$('#tx').value=pegado}else inicio();mal(e instanceof Problem?e.message:'No se ha podido leer ese archivo. Puede estar dañado o a medio descargar.')}return}
   if(!w.vivo())return;
   if(T.otros.length){
     if(T.papel.length+T.digital.length){inicio();return mal('Has elegido copias y documentos a la vez. Ábrelos por separado.')}
@@ -231,7 +255,7 @@ async function revisa(filas,T,modo='inc'){
   const gr=Object.entries(EST).map(([e,[n,on]])=>({nombre:n,filas:filas.filter(f=>f.est===e).map(f=>({k:f.k,t:f.t,s:(f.tipo==='papel'?['En papel',f.s]:[f.s]).filter(Boolean).join(', ')+(f.off?'. Falta el fichero en la copia':''),on,off:f.off||e==='igual'}))})).filter(g=>g.filas.length);
   let hueco='';try{const q=await navigator.storage.estimate(),peso=filas.reduce((s,f)=>s+(f.peso||0),0);if(q.quota&&peso>q.quota-q.usage)hueco=`<p class="aviso mal">Ocupa ${tam(peso)} y quedan unos ${tam(Math.max(0,q.quota-q.usage))} libres. Elige solo una parte.</p>`}catch(e){}
   const nuevo=filas.some(f=>f.est!=='igual');
-  casillas(`<h2>Esto trae la copia</h2><p>${fecha?'Guardada el '+esc(cuando(fecha))+'. ':''}${nuevo?'Marca lo que quieres traer. Lo demás se queda como está y no se borra nada.':'Ya lo tienes todo igual en este dispositivo.'}${T.repetidos?` Había ${plural(T.repetidos,'repetido','repetidos')} entre los archivos: ya están unidos.`:''}</p>${cambia}${hueco}`,gr,
+  casillas(`<h2>Esto trae la copia</h2><p>${fecha?'Guardada el '+esc(cuando(fecha))+'. ':''}${nuevo?'Marca lo que quieres traer. Lo demás se queda como está y no se borra nada.':'Ya lo tienes todo igual en este dispositivo.'}${T.repetidos?` Había ${plural(T.repetidos,'repetido','repetidos')}: ya están unidos.`:''}</p>${T.cortado?'<p class="aviso">La respuesta de la IA estaba cortada. Aquí están los libros que llegaron enteros; pídele los que falten.</p>':''}${cambia}${hueco}`,gr,
     n=>n?`Importar ${n}`:'Importar',on=>importa(filas.filter(f=>on.has(f.k)),filas,fecha),()=>inicio());ata();
 }
 /* Total: este dispositivo queda igual que la copia. Solo con una copia completa, y borra lo que no esté en ella */
@@ -270,7 +294,7 @@ addEventListener('drop',e=>{e.preventDefault();C.classList.remove('suelta');if($
   try{[P,V]=await Promise.all([Datos.abrePapel(),Datos.abreVisor()]);await relee()}catch(e){console.error(e);pon('<p class="aviso mal">Este navegador no deja leer tus datos. Abre la app en una ventana normal, no privada.</p>');return}
   const q=new URLSearchParams(location.search), h=location.hash;if(location.search||h)history.replaceState(null,'',location.pathname);
   if(q.has('abrir')){const f=await Datos.recoge('copia').catch(()=>[]);if(f.length){inicio();return abreCopias(f)}}
-  if(q.has('plantilla'))return plantilla();
+  if(q.has('plantilla'))return plantilla(matchMedia('(pointer:coarse)').matches?'texto':'archivo');if(q.has('pegar'))return pega();
   if(q.get('papel')&&libros.some(b=>b.id===q.get('papel')))return elige('p:'+q.get('papel'));
   inicio();if(h==='#importar')$('#importar').scrollIntoView();
 })();

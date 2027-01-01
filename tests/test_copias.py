@@ -273,3 +273,27 @@ def test_solo_los_cambios(ctx, nav, web, fich, tmp_path):
     d.value.save_as(tmp_path / "i.zip"); assert "cambios" in d.value.suggested_filename
     importa(q, str(tmp_path / "i.zip"), web); assert q.inner_text("#va") == "Importar 2"; va(q); d = datos(q)
     assert len(d["docs"]) == 2 and next(x for x in d["libros"] if x["id"] == "b-1")["estado"] == "porleer"; c.close()
+
+
+def test_copiar_todo_y_pegar_la_respuesta(ctx, web):
+    ctx.grant_permissions(["clipboard-read", "clipboard-write", "camera"]); p = abre(ctx, web, VIEJOS)
+    p.goto(web + "copia.html?plantilla"); p.click("[data-modo=texto]"); p.click("#pCopia"); p.wait_for_selector("text=Copiado. Pégalo")
+    s = p.evaluate("navigator.clipboard.readText()"); j = json.loads(s[s.index("{"):]); assert "instrucciones" in j and "formato" in j and any(x["titulo"] == "Nemo" for x in j["ya_tengo"]) and "bloque de código" in " ".join(j["instrucciones"])
+    p.click("#pPega"); p.fill("#tx", s); p.click("#tVa"); assert p.is_visible("text=Eso es la plantilla")
+    r = "Aquí va la tanda 1:\n```json\n" + json.dumps(dict(formato="biblioteca-lote", libros=[dict(titulo="Nada", autor="Carmen Laforet", sinopsis='Con {llaves} y "comillas"')])) + "\n```\nY la 2:\n```json\n[" + json.dumps(dict(titulo="Patria", autor="Fernando Aramburu")) + ', {"titulo": "Cort'
+    p.evaluate("t=>navigator.clipboard.writeText(t)", r); p.fill("#tx", ""); p.click("#tPega"); p.wait_for_selector("text=2 libros encontrados"); assert "cortada" in p.inner_text("#tNota")
+    p.click("#tVa"); p.wait_for_selector("#va"); assert p.inner_text("#va") == "Importar 2" and p.is_visible("text=estaba cortada"); va(p)
+    assert {"Nada", "Patria"} < {x["titulo"] for x in datos(p)["libros"]}
+
+
+def test_pegar_con_comillas_tipograficas(ctx, web):
+    p = abre(ctx, web); assert p.evaluate("t=>leeJSON(t)[0].titulo", "[{“titulo”:“Nada”,“autor”:“C”}]") == "Nada"
+
+
+def test_buscadores(ctx, web):
+    p = abre(ctx, web); H = {"Access-Control-Allow-Origin": "*"}
+    p.evaluate("consulta('9788408315179')"); assert p.evaluate("consulta('9788408315179')") is None          # nadie lo tiene: no es un fallo
+    ctx.route("https://es.wikipedia.org/**", lambda r: r.fulfill(json=[dict(itemType="book", title="T", author=[["Ana", "Ruiz"]], date="2020", numPages="100")], headers=H))
+    d = p.evaluate("consulta('9788408315179')"); assert (d["titulo"], d["autor"], d["anio"], d["paginas"]) == ("T", "Ana Ruiz", "2020", 100)
+    for u in ("openlibrary.org", "inventaire.io", "es.wikipedia.org"): ctx.route(f"https://{u}/**", lambda r: r.abort())
+    assert p.evaluate("consulta('9788408315179')") == {"error": 1}

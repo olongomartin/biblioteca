@@ -60,13 +60,25 @@ function isbn13(s){
   if(/^\d{9}[\dX]$/.test(s)&&[...s].reduce((a,c,i)=>a+(c==='X'?10:+c)*(10-i),0)%11===0){const d='978'+s.slice(0,9);return d+control(d)}
   return '';
 }
+const conTitulo=x=>x&&typeof x==='object'&&(x.titulo||x.title);
+/* Respuestas cortadas, varios bloques seguidos o texto por medio: se salvan los libros que estén enteros */
+function rescata(t){
+  const l=[];let i=0,cortado=false;
+  while((i=t.indexOf('{',i))>=0){
+    let n=0,cad=false,j=i,fin=-1;
+    for(;j<t.length;j++){const c=t[j];if(cad){if(c==='\\')j++;else if(c==='"')cad=false}else if(c==='"')cad=true;else if(c==='{')n++;else if(c==='}'&&!--n){fin=j;break}}
+    if(fin<0){if(/"(titulo|title)"/.test(t.slice(i,i+400)))cortado=true;i++;continue}
+    let o=null;try{o=JSON.parse(t.slice(i,fin+1))}catch(e){}
+    if(o&&o.ya_tengo){i=fin+1;continue} /* la propia plantilla, pegada sin querer */
+    if(conTitulo(o)){l.push(o);i=fin+1}else if(o&&Array.isArray(o.libros)){l.push(...o.libros.filter(conTitulo));i=fin+1}else i++;
+  }
+  if(l.length&&cortado)l.cortado=true;return l;
+}
 function leeJSON(t){
-  t=t.replace(/^\ufeff/,'').trim();const prueba=s=>{try{return JSON.parse(s)}catch(e){return null}};
-  let d=prueba(t);
-  if(!d){const a=t.indexOf('['),z=t.lastIndexOf(']'),o=t.indexOf('{'),y=t.lastIndexOf('}');d=(a>=0&&z>a&&prueba(t.slice(a,z+1)))||(o>=0&&y>o&&prueba(t.slice(o,y+1)))}
-  if(!d)return null;
-  const l=(Array.isArray(d)?d:Array.isArray(d.libros)?d.libros:[d]).filter(x=>x&&typeof x==='object'&&(x.titulo||x.title));
-  return l.length?l:null;
+  t=t.replace(/^\ufeff/,'').trim();
+  const prueba=s=>{try{const d=JSON.parse(s),l=(Array.isArray(d)?d:Array.isArray(d.libros)?d.libros:[d]).filter(conTitulo);return l.length?l:null}catch(e){return null}};
+  const lee=s=>{const d=prueba(s);if(d)return d;const l=rescata(s);return l.length?l:null};
+  return lee(t)||(/[“”]/.test(t)?lee(t.replace(/[“”]/g,'"')):null);
 }
 /* Un fichero se reconoce por nombre y tamaño: así casa también en otro dispositivo */
 const mismo=(a,b)=>!!a&&!!b&&a.name.normalize()===b.name.normalize()&&a.size===b.size;

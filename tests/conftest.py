@@ -36,8 +36,10 @@ def ctx(nav):
     c.errores = []
     c.on("weberror", lambda e: c.errores.append(str(e.error)))
     H = {"Access-Control-Allow-Origin": "*"}
-    c.route("https://www.googleapis.com/**", lambda r: r.fulfill(json=dict(items=[dict(volumeInfo=dict(title="Nemo", authors=["Gonzalo Hidalgo Bayal"], publisher="Tusquets", publishedDate="2016-02-02", pageCount=288, language="es", description="<p>Un hombre <b>calla</b>.</p>", industryIdentifiers=[dict(identifier="9788490662090")]))]), headers=H))
     c.route("https://openlibrary.org/**", lambda r: r.fulfill(json={}, headers=H))
+    c.route("https://es.wikipedia.org/**", lambda r: r.fulfill(status=404, json={"error": "no"}, headers=H))
+    E = {"inv:1": dict(claims={"wdt:P1476": ["Nemo"], "wdt:P407": ["wd:Q1321"], "wdt:P577": ["2016"], "wdt:P629": ["inv:2"]}, image={}), "inv:2": dict(claims={"wdt:P50": ["inv:3"]}), "inv:3": dict(labels={"en": "Gonzalo Hidalgo Bayal"}, claims={})}
+    c.route("https://inventaire.io/**", lambda r: r.fulfill(json=dict(entities=E, redirects={"isbn:9788490662090": "inv:1"}) if "9788490662090" in r.request.url else dict(entities={}), headers=H))
     yield c
     assert c.errores == []
     c.close()
