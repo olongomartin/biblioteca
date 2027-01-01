@@ -178,7 +178,7 @@ def test_lote_con_ia(ctx, web, tmp_path):
 
 
 def test_varios_codigos_seguidos(ctx, web, tmp_path):
-    p = abre(ctx, web); p.click("#addBtn"); p.click("[data-hacer=serie]"); p.wait_for_selector("#sLista >> text=Nemo", timeout=15000)
+    p = abre(ctx, web); p.click("#addBtn"); p.click("[data-hacer=serie]"); p.locator("#sCam").click() if p.locator("#sCam").count() else None; p.wait_for_selector("#sLista >> text=Nemo", timeout=15000)
     r = tmp_path / "c.jpg"; ean("9788420414072", 4).save(r); p.set_input_files("#fSerie", str(r)); p.wait_for_selector("text=Sin datos"); assert p.inner_text("#sGuarda") == "Guardar 2"
     p.fill("#sSitio", "Pasillo"); p.click("#sGuarda"); p.wait_for_function("books.length==2")
     assert {(b["titulo"], b["ubicacion"]) for b in p.evaluate("books")} == {("Nemo", "Pasillo"), ("Libro 9788420414072", "Pasillo")}
@@ -196,3 +196,11 @@ def test_paginas_no_se_desbordan(ctx, web, fich):
         p.set_viewport_size(dict(width=w, height=800))
         for u in ("", "digital/", "digital/#gratis", "copia.html"):
             p.goto("about:blank"); p.goto(web + u); p.wait_for_timeout(250); assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), (w, u)
+
+
+def test_ordenador_con_fotos_del_movil(nav, web, tmp_path):
+    c = nav.new_context(viewport=dict(width=1200, height=800), reduced_motion="reduce"); c.route("https://**", lambda r: r.abort()); p = c.new_page(); p.goto(web); p.wait_for_selector(".vacio")
+    l = []
+    for i, k in enumerate(["9788420414072", "9780306406157"]): im = ean(k, 4); l.append(str(tmp_path / f"IMG-{i}.jpg")); im.save(l[-1], quality=60)
+    h = tmp_path / "IMG_9.heic"; h.write_bytes(b"no"); p.click("#addBtn"); p.click("[data-hacer=serie]"); assert not p.is_visible("#visor")
+    p.set_input_files("#fSerie", l + [str(h)]); p.wait_for_selector("text=IMG_9.heic"); assert "WhatsApp" in p.inner_text("#nCam") and p.inner_text("#sGuarda") == "Guardar 2"; c.close()

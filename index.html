@@ -65,7 +65,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='3.0';
+const VERSION='3.1';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -278,7 +278,7 @@ function anade(){
     <button class="opcion" data-hacer="nuevo">${I('M5 19l1-4L16.5 4.5l3 3L9 18zM14 7l3 3')}<span><b>Escribirlo a mano</b><small>Libros sin código o antiguos</small></span></button>
     <label class="opcion">${I('M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6')}<span><b>Subir ficheros</b><small>PDF, EPUB, Word, PowerPoint, texto o imágenes</small></span><input type="file" id="fSube" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>
     <h3 style="margin:18px 0 8px">Muchos a la vez</h3>
-    <button class="opcion" data-hacer="serie">${I('M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M12 8v8M8 12h8')}<span><b>Escanear varios códigos seguidos</b><small>Uno tras otro, sin parar</small></span></button>
+    <button class="opcion" data-hacer="serie">${I('M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M12 8v8M8 12h8')}<span><b>Varios códigos de barras</b><small>Con la cámara, uno tras otro, o con fotos</small></span></button>
     <button class="opcion" data-hacer="lote">${I('M4 7h3l2-3h6l2 3h3v13H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z')}<span><b>Con fotos y una IA</b><small>Portadas o estanterías enteras. Salen los datos y la portada</small></span></button></div>`);
   $('#fSube').onchange=e=>{const fs=[...e.target.files];if(fs.length)sube(fs).catch(()=>di('No se han podido guardar. Puede que falte espacio.'))};
 }
@@ -513,11 +513,17 @@ function guia(){
   const como=INSTALADA?'':`<h3>Ponla como una app</h3>${IOS?'<p>En Safari, pulsa <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>. Hazlo antes de meter libros y entra siempre desde ese icono: el iPhone guarda los del icono y los de Safari por separado.</p>':ANDROID?'<p>En Chrome, pulsa <b>⋮</b> y luego <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.</p>':'<p>En Chrome o Edge, pulsa el icono de instalar de la barra de direcciones. En Safari, guárdala en Favoritos.</p>'}${instalar?'<p><button class="btn" id="bInst">Instalar ahora</button></p>':''}`;
   hoja(cab('Cómo usar tu biblioteca','')+`<div class="hoja-b guia">${como}
     <h3>Añadir un libro</h3><ol><li>Pulsa el botón del <b>código de barras</b>, junto al buscador.</li><li>Enfoca el código de la contraportada.</li><li>Repasa los datos y pulsa <b>Guardar</b>.</li></ol><p>Si el libro no tiene código, pulsa <b>Añadir</b> y escríbelo a mano.</p>
+    <h3>Fotos con el móvil, biblioteca en el ordenador</h3><p>Es lo más cómodo si usas la app en el ordenador. El móvil solo hace de cámara, así que no hace falta abrir la app en él.</p><ol>
+    <li><b>Móvil:</b> haz una foto por libro. Si tiene código de barras, al código, de cerca. Si no, a la portada.</li>
+    <li><b>Móvil:</b> pásalas al ordenador. Lo más fácil es mandártelas a ti mismo por WhatsApp o por correo.</li>
+    <li><b>Ordenador:</b> descárgalas en dos carpetas, una de códigos y otra de portadas.</li>
+    <li><b>Ordenador, los códigos:</b> <b>Añadir</b>, <b>Varios códigos de barras</b>, <b>Elegir fotos</b>, y selecciona todas.</li>
+    <li><b>Ordenador, las portadas:</b> <b>Añadir</b>, <b>Con fotos y una IA</b>, y sigue los tres pasos.</li></ol><p>La app del móvil y la del ordenador no se pasan los libros solas. Si alguna vez añades libros en el móvil, llévalos con una copia: <b>Importar y exportar</b>.</p>
     <h3>Saber si ya lo tienes</h3><p>En la librería, escanea el libro o escribe el título en el buscador. Si ya es tuyo, te lo dice.</p>
     <h3>Marcar lo que lees</h3><p>Toca la etiqueta de color del libro y va cambiando:</p><p><span class="punto porleer"></span>por leer, <span class="punto leyendo"></span>leyendo, <span class="punto leido"></span>leído.</p>
     <h3>Prestar un libro</h3><p>Ábrelo, escribe a quién se lo dejas y pulsa <b>Prestar</b>. Arriba aparecerá <b>Prestados</b> con todos los que tienes fuera.</p>
     <h3>PDF, EPUB y otros ficheros</h3><p>Están en <b>Digitales</b>. Súbelos desde <b>Añadir</b> y léelos aquí mismo. Si tienes un libro en papel y también su fichero, ábrelo y pulsa <b>Subir su PDF o EPUB</b>: quedan unidos.</p>
-    <h3>Muchos libros de golpe</h3><p>En <b>Añadir</b> tienes dos formas rápidas:</p><ol><li><b>Escanear varios códigos seguidos</b>, sin abrir cada libro.</li><li><b>Con fotos y una IA</b>, para libros sin código o estanterías enteras. Eliges las fotos, copias las instrucciones, se lo pasas todo a ChatGPT, Claude o la que uses, y pegas su respuesta. Cada portada se coloca en su libro.</li></ol>
+    <h3>Muchos libros de golpe</h3><p>En <b>Añadir</b> tienes dos formas rápidas:</p><ol><li><b>Varios códigos de barras</b>, sin abrir cada libro: con la cámara o con fotos de las contraportadas.</li><li><b>Con fotos y una IA</b>, para libros sin código o estanterías enteras. Eliges las fotos, copias las instrucciones, se lo pasas todo a ChatGPT, Claude o la que uses, y pegas su respuesta. Cada portada se coloca en su libro.</li></ol>
     <h3>Copias y otros dispositivos</h3><p>Todo vive solo en este dispositivo. En <b>⋯</b>, <b>Importar y exportar</b>, guardas una copia con todo o con lo que elijas. Ábrela en tu otro móvil u ordenador y se juntará con lo que haya allí: de cada libro queda la versión más reciente y no se borra nada.</p>
     <h3>Sin conexión</h3><p>Después de abrirla una vez con internet, funciona también sin él. Solo necesita conexión para buscar los datos de un libro nuevo.</p>
     <p class="nota">Versión ${VERSION}</p></div><div class="hoja-p"><button class="btn pri fin" data-hacer="cierra">Entendido</button></div>`);
