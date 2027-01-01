@@ -115,12 +115,13 @@ function creaPlantilla(modo='archivo'){
       'Si es otra edición de un libro que ya tengo (ISBN distinto), no lo decidas tú: inclúyelo y dímelo.',
       'Escribe título y autor como se leen, sin poner todo en mayúsculas. Autor: nombre y apellidos; si hay varios, separados por comas.',
       'No inventes nada. Lo que no sepas con seguridad se queda en blanco: "" en los textos, null en los números y [] en las listas. Lee el ISBN solo si se ve; son 13 cifras (o 10 en libros antiguos).',
+      '«anio» es el de la edición que se ve en la foto; «primera», el año en que se publicó la obra por primera vez.',
       '«generos»: 1 o 2, de la lista «generos_que_uso» si encajan. «temas»: de 1 a 3. «sinopsis»: 2 frases, solo si conoces el libro.',
       texto?'«portada»: déjala siempre en "". En texto no caben las imágenes.':'«portada»: si puedes ejecutar código, usa la foto de la portada que te he mandado: enderézala, recórtala al libro, redúcela a 500 píxeles de ancho en JPEG de calidad 70 y ponla como data:image/jpeg;base64,… Si no puedes ejecutar código, déjala en "". No escribas nunca un base64 de memoria ni uses portadas de internet.',
       'No añadas otros campos, ni «id» ni fechas: los pone la app.',
       'Antes de entregarlo, comprueba que es un JSON válido y que hay una ficha por libro. Después escribe solo: cuántos libros lleva, cuáles has saltado por repetidos y de cuáles tienes dudas.'
     ],
-    formato:{formato:'biblioteca-lote',version:1,libros:[{titulo:'',autor:'',editorial:'',coleccion:'',anio:null,paginas:null,idioma:'',generos:[],temas:[],sinopsis:'',isbn:'',ubicacion:'',portada:''}]},
+    formato:{formato:'biblioteca-lote',version:1,libros:[{titulo:'',autor:'',editorial:'',coleccion:'',anio:null,primera:null,paginas:null,idioma:'',generos:[],temas:[],sinopsis:'',isbn:'',ubicacion:'',portada:''}]},
     ejemplo_de_ficha:{titulo:'Nada',autor:'Carmen Laforet',editorial:'Destino',coleccion:'',anio:null,paginas:null,idioma:'Español',generos:['Novela'],temas:['posguerra','Barcelona'],sinopsis:'',isbn:'',ubicacion:'',portada:''},
     generos_que_uso:gen,
     ya_tengo:libros.map(b=>({titulo:b.titulo,autor:b.autor,...(isbn13(b.isbn)?{isbn:isbn13(b.isbn)}:{})})).sort((a,b)=>a.titulo.localeCompare(b.titulo,'es')),
@@ -183,9 +184,9 @@ function pega(){
 }
 async function excel(){
   const q=v=>{v=Array.isArray(v)?v.join(', '):v==null?'':String(v);if(/^[=+\-@\t]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
-  const c=['Tipo','Título','Autor','Editorial','Colección','Año','Páginas','Idioma','Géneros','Temas','Estado','Valoración','Ubicación','Prestado a','ISBN','Notas'];
-  const f=[...libros.map(b=>['Papel',b.titulo,b.autor,b.editorial,b.coleccion,b.anio,b.paginas,b.idioma,b.generos,b.temas,Datos.ESTADOS[b.estado],b.valoracion||'',b.ubicacion,b.prestado,b.isbn,b.notas]),
-    ...docs.map(d=>[d.kind||KINDS[d.ext]||'Digital',...tituloDe(d),'','','','','',d.cat||'','',d.done>=100?'Leído':d.done?`Leyendo, ${d.done} %`:'Por leer','','','','',''])];
+  const c=['Tipo','Título','Autor','Editorial','Colección','Año','Primera edición','Páginas','Idioma','Géneros','Temas','Estado','Valoración','Ubicación','Prestado a','ISBN','Notas'];
+  const f=[...libros.map(b=>['Papel',b.titulo,b.autor,b.editorial,b.coleccion,b.anio,b.primera,b.paginas,b.idioma,b.generos,b.temas,Datos.ESTADOS[b.estado],b.valoracion||'',b.ubicacion,b.prestado,b.isbn,b.notas]),
+    ...docs.map(d=>[d.kind||KINDS[d.ext]||'Digital',...tituloDe(d),'','','','','','',d.cat||'','',d.done>=100?'Leído':d.done?`Leyendo, ${d.done} %`:'Por leer','','','','',''])];
   await entrega(`Lista de mi biblioteca ${hoy()}.csv`,new Blob(['\ufeff'+[c,...f].map(l=>l.map(q).join(';')).join('\r\n')],{type:'text/csv'}));
 }
 

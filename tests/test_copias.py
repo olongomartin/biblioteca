@@ -364,3 +364,56 @@ def test_completar_huecos_con_la_ia(ctx, web, tmp_path):
 def test_guia(ctx, web):
     p = abre(ctx, web); p.click("#menuBtn"); p.click("[data-hacer=guia]"); p.wait_for_selector("h1:has-text('Guía')")
     assert p.evaluate("[...document.querySelectorAll('.gui a[href^=\"#\"]')].filter(a=>!document.querySelector(a.getAttribute('href'))).length") == 0
+
+
+def lentos(ctx, seg):
+    """Open Library contesta al momento sin autor; Inventaire tarda"""
+    import time
+    H = {"Access-Control-Allow-Origin": "*"}
+    ctx.route("https://openlibrary.org/**", lambda r: r.fulfill(json={"ISBN:9788490662090": dict(title="Nemo")}, headers=H))
+    E = {"inv:1": dict(claims={"wdt:P1476": ["Nemo"], "wdt:P629": ["inv:2"]}, image={}), "inv:2": dict(claims={"wdt:P50": ["inv:3"]}), "inv:3": dict(labels={"es": "Gonzalo Hidalgo Bayal"}, claims={})}
+    ctx.route("https://inventaire.io/**", lambda r: (time.sleep(seg), r.fulfill(json=dict(entities=E, redirects={"isbn:9788490662090": "inv:1"}), headers=H)))
+
+
+def test_barra_y_datos_segun_llegan(ctx, web):
+    p = abre(ctx, web)
+    p.evaluate("""()=>{consulta=(i,a)=>new Promise(ok=>{setTimeout(()=>a({titulo:'Nemo'},'datos'),300);setTimeout(()=>ok({titulo:'Nemo',autor:'G. H. Bayal'}),1500)})}""")
+    p.click("#addBtn"); p.click("#hoja [data-hacer=nuevo]"); assert not p.is_visible("#bIsbn"); p.fill("#f_isbn", "9788490662090"); p.click("#bDatos"); assert p.is_visible("#bIsbn")
+    p.wait_for_function("document.querySelector('#f_titulo').value==='Nemo'"); assert p.is_visible("#bIsbn") and p.input_value("#f_autor") == ""          # el título sale sin esperar al autor
+    p.fill("#f_titulo", "Nemo, mi edición"); p.wait_for_selector("text=Datos encontrados"); assert p.input_value("#f_autor") == "G. H. Bayal" and p.input_value("#f_titulo") == "Nemo, mi edición" and not p.is_visible("#bIsbn")
+
+
+def test_guardar_sin_esperar_y_se_completa_solo(ctx, web, tmp_path):
+    p = abre(ctx, web); p.evaluate("""()=>{consulta=(i,a)=>new Promise(ok=>setTimeout(()=>ok({titulo:'Nemo',autor:'G. H. Bayal'}),1500))}""")
+    f = tmp_path / "c.jpg"; ean("9788490662090", 4).save(f); p.evaluate("Lote.serie({files:[]})"); p.set_input_files("#fSerie", str(f)); p.wait_for_selector("#sLista .prog"); p.fill("#sSitio", "Salón"); p.click("#sGuarda")
+    p.wait_for_function("books.length==1"); assert p.evaluate("books[0].titulo") == "Libro 9788490662090"
+    p.wait_for_function("books[0].titulo==='Nemo'"); b = p.evaluate("books[0]"); assert (b["autor"], b["ubicacion"]) == ("G. H. Bayal", "Salón"); p.wait_for_selector("h3:has-text('Nemo')")
+
+
+def test_el_lento_no_frena_al_rapido(ctx, web):
+    p = abre(ctx, web); lentos(ctx, 1.2)
+    l = p.evaluate("async()=>{const l=[],t=Date.now();const d=await consulta('9788490662090',d=>l.push([d.titulo,d.autor]));return [l,d.autor]}"); assert l[0][0] == ["Nemo", ""] and l[1] == "Gonzalo Hidalgo Bayal"
+
+
+def test_sinopsis_y_detalles(ctx, web):
+    H = {"Access-Control-Allow-Origin": "*"}; I = "9788437604947"
+    def ol(r):
+        u = r.request.url
+        if "jscmd=details" in u: return r.fulfill(json={f"ISBN:{I}": dict(details=dict(number_of_pages=550, series=["Letras hispánicas -- 215"], languages=[dict(key="/languages/spa")], genres=["Fiction."], subjects=["América Latina -- Historia -- Novela."], works=[dict(key="/works/OL274505W")]))}, headers=H)
+        if "/works/" in u: return r.fulfill(json=dict(description="*Cien años* narra la historia de la familia Buendía a lo largo de siete generaciones en el pueblo de Macondo.\r\n\r\n----------\r\n\r\nThis is the story of the family and the town of Macondo, in the mythic land of his imagination.", subjects=["Epic poems"]), headers=H)
+        r.fulfill(json={f"ISBN:{I}": dict(title="Cien años de soledad", authors=[dict(name="Gabriel García Márquez")], publish_date="2004")}, headers=H)
+    ctx.route("https://openlibrary.org/**", ol)
+    W = {"wd:1": dict(claims={"wdt:P629": ["wd:2"]}), "wd:2": dict(claims={"wdt:P577": ["1967"], "wdt:P7937": ["wd:Q8261"]}, sitelinks=dict(eswiki=dict(title="Cien años de soledad")))}
+    ctx.route("https://inventaire.io/**", lambda r: r.fulfill(json=dict(entities=W, redirects={f"isbn:{I}": "wd:1"}), headers=H))
+    p = abre(ctx, web); d = p.evaluate(f"consulta('{I}')")
+    assert (d["coleccion"], d["primera"], d["paginas"], d["generos"], d["idioma"]) == ("Letras hispánicas, 215", "1967", 550, ["Novela"], "Español")
+    assert d["sinopsis"].startswith("Cien años narra") and "story" not in d["sinopsis"]
+    p.click("#addBtn"); p.click("#hoja [data-hacer=nuevo]"); p.fill("#f_isbn", I); p.click("#bDatos"); p.wait_for_selector("text=Datos encontrados"); p.click("#bGuarda"); p.wait_for_function("books.length==1")
+    b = p.evaluate("books[0]"); assert (b["primera"], b["generos"], b["coleccion"]) == (1967, ["Novela"], "Letras hispánicas, 215") and "Macondo" in b["sinopsis"]
+
+
+def test_wikipedia_solo_si_es_ese_libro(ctx, web):
+    H = {"Access-Control-Allow-Origin": "*"}; T = "es una novela del escritor Fernando Aramburu, publicada en 2016, sobre dos familias vascas separadas por el terrorismo."
+    ctx.route("https://es.wikipedia.org/w/**", lambda r: r.fulfill(json=dict(query=dict(pages={"1": dict(title="Patria", extract="Patria es la tierra natal o adoptiva de una persona, obra del tiempo y la costumbre."), "2": dict(title="Patria (novela)", extract="Patria " + T)})), headers=H))
+    p = abre(ctx, web); f = lambda t, a: p.evaluate("([t,a])=>sinopsisWiki({titulo:t,autor:a})", [t, a])
+    assert f("Patria", "Fernando Aramburu") == "Patria " + T + " (Wikipedia)" and f("Patria", "Otro Autor") == "" and f("Nada", "Fernando Aramburu") == ""

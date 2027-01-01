@@ -65,7 +65,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='4.1';
+const VERSION='4.3';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -240,7 +240,7 @@ document.addEventListener('keydown',e=>{
 const fecha=s=>s?new Date(s+'T12:00').toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'}):'';
 function ver(id){
   const b=books.find(x=>x.id===id);if(!b)return;
-  const f=Datos.ficheroDe(b,docs),d=[['Editorial',b.editorial],['Colección',b.coleccion],['Año',b.anio],['Páginas',b.paginas],['Idioma',b.idioma],['Ubicación',b.ubicacion],['ISBN',b.isbn]].filter(x=>x[1]);
+  const f=Datos.ficheroDe(b,docs),d=[['Editorial',b.editorial],['Colección',b.coleccion],['Año',b.anio],['Primera edición',b.primera!==b.anio?b.primera:''],['Páginas',b.paginas],['Idioma',b.idioma],['Ubicación',b.ubicacion],['ISBN',b.isbn]].filter(x=>x[1]);
   hoja(cab(esc(b.titulo),esc(b.autor),tapa(b))+`<div class="hoja-b">
     <div class="bloque"><div class="seg">${ORDEN.map(k=>`<button data-pon="${k}" aria-pressed="${b.estado===k}">${ESTADOS[k]}</button>`).join('')}</div></div>
     <div class="bloque"><p>Tu valoración</p><div class="estrellas">${[1,2,3,4,5].map(n=>`<button data-estrella="${n}" aria-label="${n} de 5" aria-pressed="${b.valoracion===n}">${n<=b.valoracion?'★':'☆'}</button>`).join('')}</div></div>
@@ -290,7 +290,7 @@ function edita(b,ini={}){
   const nuevo=!b;b=b||normaliza({idioma:'Español',...ini,titulo:ini.titulo||'x'});if(nuevo&&!ini.titulo)b.titulo='';
   let foto,url=b.portada; /* foto: undefined = la que había */
   hoja(`<form id="fl" autocomplete="off">${cab(nuevo?'Añadir libro':'Editar libro','')}<div class="hoja-b">
-    <div class="isbn"><div class="campo"><label for="f_isbn">ISBN, el número del código de barras</label><div class="linea"><input id="f_isbn" name="isbn" value="${esc(b.isbn)}" inputmode="text" placeholder="978…"><button type="button" class="btn" id="bDatos">Buscar datos</button><button type="button" class="btn" id="bCam">Escanear</button></div></div><p class="nota" id="nIsbn" role="status">Rellena los campos vacíos con lo que encuentre en internet.</p></div>
+    <div class="isbn"><div class="campo"><label for="f_isbn">ISBN, el número del código de barras</label><div class="linea"><input id="f_isbn" name="isbn" value="${esc(b.isbn)}" inputmode="text" placeholder="978…"><button type="button" class="btn" id="bDatos">Buscar datos</button><button type="button" class="btn" id="bCam">Escanear</button></div></div><p class="nota" id="nIsbn" role="status">Rellena los campos vacíos con lo que encuentre en internet.</p>${BARRA('bIsbn')}</div>
     ${campo('titulo','Título',b.titulo,'required')}
     <div class="dos">${campo('autor','Autor',b.autor)}${campo('editorial','Editorial',b.editorial)}</div>
     <div class="campo"><span>Portada</span><div class="portada-ed"><div id="prev"></div><div>
@@ -303,7 +303,7 @@ function edita(b,ini={}){
     ${campo('temas','Temas, separados por comas',b.temas.join(', '))}
     <div class="dos">${campo('ubicacion','Dónde está',b.ubicacion,'placeholder="Salón, estante 2" list="sitios"')}${campo('coleccion','Colección',b.coleccion)}</div>
     <datalist id="sitios">${[...new Set(books.map(x=>x.ubicacion).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-    ${campo('idioma','Idioma',b.idioma)}
+    <div class="dos">${campo('idioma','Idioma',b.idioma)}${campo('primera','Primera edición (año)',b.primera,'inputmode="numeric" maxlength="4"')}</div>
     <div class="campo"><label for="f_sinopsis">Sinopsis</label><textarea id="f_sinopsis" name="sinopsis">${esc(b.sinopsis)}</textarea></div>
     <div class="campo"><label for="f_notas">Tus notas</label><textarea id="f_notas" name="notas">${esc(b.notas)}</textarea></div>
   </div><div class="hoja-p">${nuevo?'':'<button type="button" class="btn peligro" id="bBorra">Eliminar</button>'}<button type="button" class="btn" data-hacer="cierra">Cancelar</button><button class="btn pri fin" id="bGuarda">Guardar</button></div></form>`,
@@ -331,17 +331,21 @@ function edita(b,ini={}){
     F.isbn.value=i;const ya=buscaIsbn(i);
     if(nuevo&&ya){n.innerHTML=`Ya lo tienes: «${esc(ya.titulo)}»${ya.ubicacion?', en '+esc(ya.ubicacion):''}.`;return}
     if(!navigator.onLine){n.textContent='Sin conexión no se pueden buscar los datos. Guarda el ISBN y complétalo más tarde.';return}
-    n.textContent='Buscando…';$('#bDatos').disabled=true;
-    const d=await consulta(i);if(!vivo)return;
-    $('#bDatos').disabled=false;
+    if(puso&&puso.i!==i){for(const k in puso.v)if(F[k].value===puso.v[k])F[k].value='';if(puso.f&&foto===puso.f)foto=undefined;if(puso.u&&url===puso.u){url='';$('#f_url').value=''}prev()}
+    if(!puso||puso.i!==i)puso={i,v:{}};
+    const yo=puso, aqui=()=>vivo&&puso===yo;let c=0;
+    /* Lo que ya puso la búsqueda se puede mejorar; lo que ha escrito la persona, no */
+    const llena=d=>{for(const k of['titulo','autor','editorial','coleccion','anio','primera','paginas','generos','sinopsis']){const a=F[k].value,x=Array.isArray(d[k])?d[k].join(', '):String(d[k]||'');if(!x||a===x)continue;if(!a.trim()||a===yo.v[k]||(k==='titulo'&&Datos.provisional(a))){F[k].value=x;yo.v[k]=F[k].value;c++}}
+      if(nuevo&&d.idioma)F.idioma.value=d.idioma;
+      if(!b.foto&&!foto&&(!url||url===yo.u)&&(d.fotoBlob||d.portada)){if(d.fotoBlob){foto=yo.f=d.fotoBlob;url='';$('#f_url').value=''}else{if(url!==d.portada)c++;url=yo.u=d.portada;$('#f_url').value=url}}prev();sug()};
+    n.textContent=`ISBN ${i}. Buscando título y autor…`;barra($('#bIsbn'));$('#bDatos').disabled=true;
+    const lento=setTimeout(()=>{if(aqui()&&!F.titulo.value.trim())n.textContent='Sigo buscando. Algunos catálogos tardan unos segundos…'},5000);
+    const d=await consulta(i,(d,f)=>{if(!aqui())return;llena(d);n.textContent=f==='detalles'?'Ya está lo principal. Buscando sinopsis y portada…':'Encontrado. Buscando lo que falta…'}).catch(()=>({error:1}));
+    clearTimeout(lento);if(!aqui())return;
+    barra($('#bIsbn'),false);$('#bDatos').disabled=false;
     if(!d){n.textContent='No está en los catálogos abiertos. Escribe el título y el autor, y haz una foto de la portada.';return}
     if(d.error){n.textContent='El buscador no responde ahora. Inténtalo luego o rellénalo a mano.';return}
-    if(puso&&puso.i!==i){for(const k in puso.v)if(F[k].value===puso.v[k])F[k].value='';if(puso.f&&foto===puso.f)foto=undefined;if(puso.u&&url===puso.u){url='';$('#f_url').value=''}}
-    if(!puso||puso.i!==i)puso={i,v:{}};
-    let c=0;for(const k of['titulo','autor','editorial','anio','paginas','sinopsis'])if(d[k]&&(!F[k].value.trim()||(k==='titulo'&&/^Libro 97\d{11}$/.test(F.titulo.value)))){F[k].value=d[k];puso.v[k]=F[k].value;c++}
-    if(nuevo&&d.idioma)F.idioma.value=d.idioma;
-    if(!b.foto&&!foto&&!url&&(d.fotoBlob||d.portada)){if(d.fotoBlob)foto=puso.f=d.fotoBlob;else{url=puso.u=d.portada;$('#f_url').value=url}c++}
-    prev();n.textContent=c&&!F.autor.value.trim()?'Encontrado, pero sin autor. Complétalo a mano.':c?'Datos encontrados. Repásalos antes de guardar.':'No hay nada nuevo que añadir.';
+    llena(d);n.textContent=c&&!F.autor.value.trim()?'Encontrado, pero sin autor. Complétalo a mano.':c?'Datos encontrados. Repásalos antes de guardar.':'No hay nada nuevo que añadir.';
   };
   $('#bDatos').onclick=()=>datos();
   F.isbn.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();datos()}};
@@ -350,7 +354,7 @@ function edita(b,ini={}){
   F.onsubmit=async e=>{
     e.preventDefault();
     const v=k=>F[k].value.trim();
-    const libro={...b,titulo:v('titulo')||'(Sin título)',autor:v('autor'),editorial:v('editorial'),coleccion:v('coleccion'),anio:num(v('anio')),paginas:num(v('paginas')),idioma:v('idioma'),
+    const libro={...b,titulo:v('titulo')||'(Sin título)',autor:v('autor'),editorial:v('editorial'),coleccion:v('coleccion'),anio:num(v('anio')),primera:num(v('primera')),paginas:num(v('paginas')),idioma:v('idioma'),
       estado:v('estado'),isbn:v('isbn'),ubicacion:v('ubicacion'),sinopsis:v('sinopsis'),notas:v('notas'),generos:lista(v('generos')),temas:lista(v('temas')),
       portada:SEGURA.test(url)&&!/^data:/i.test(url)?url:'',foto:foto?true:foto===null?false:b.foto};
     if(nuevo){const i=isbn13(libro.isbn),y=buscaIsbn(i)||books.find(x=>clave(x)===clave(libro));if(y&&!confirm(`Ya tienes «${y.titulo}». ¿Añadir otro ejemplar?`))return}
@@ -373,7 +377,7 @@ const limpia=h=>new DOMParser().parseFromString(String(h||'').replace(/<br\s*\/?
 const urlGoogle=(i,k)=>'https://www.googleapis.com/books/v1/volumes?country=ES&q=isbn:'+i+'&key='+encodeURIComponent(k);
 function deGoogle(j,i){
   const x=(j&&j.items||[]).find(y=>((y.volumeInfo||{}).industryIdentifiers||[]).some(z=>isbn13(z.identifier)===i)),G=x?x.volumeInfo:{};
-  return {titulo:G.title?G.title+(G.subtitle?': '+G.subtitle:''):'',autor:(G.authors||[]).join(', '),editorial:G.publisher||'',anio:anioDe(G.publishedDate),paginas:G.pageCount||'',sinopsis:limpia(G.description),idioma:IDIOMAS[G.language]||'',portada:((G.imageLinks||{}).thumbnail||'').replace('&edge=curl','')};
+  return {titulo:G.title?G.title+(G.subtitle?': '+G.subtitle:''):'',autor:(G.authors||[]).join(', '),editorial:G.publisher||'',anio:anioDe(G.publishedDate),paginas:G.pageCount||'',sinopsis:limpia(G.description),idioma:IDIOMAS[G.language]||'',generos:generosDe(G.categories||[]),portada:((G.imageLinks||{}).thumbnail||'').replace('&edge=curl','')};
 }
 /* Inventaire crea la ficha del ISBN en su catálogo abierto si no la tenía */
 const QID={Q1321:'Español',Q1860:'Inglés',Q150:'Francés',Q5146:'Portugués',Q652:'Italiano',Q188:'Alemán',Q7026:'Catalán',Q9307:'Gallego',Q8752:'Euskera'};
@@ -381,26 +385,75 @@ function deInventaire(j,i){
   const T=j&&j.entities||{}, E=T[(j&&j.redirects||{})['isbn:'+i]||'isbn:'+i];if(!E||!E.claims)return {};
   const v=(x,p)=>(x&&x.claims&&x.claims[p]||[]).map(y=>y&&y.value!==undefined?y.value:y), nom=u=>{const l=(T[u]||{}).labels||{};return l.es||l.en||Object.values(l)[0]||''};
   const obras=v(E,'wdt:P629').map(u=>T[u]), img=(E.image||{}).url;
-  return {titulo:v(E,'wdt:P1476')[0]||(E.labels||{}).fromclaims||'',autor:[...new Set(obras.flatMap(o=>v(o,'wdt:P50')))].map(nom).filter(Boolean).join(', '),editorial:v(E,'wdt:P123').map(nom).filter(Boolean)[0]||'',
-    anio:anioDe(v(E,'wdt:P577')[0]),paginas:v(E,'wdt:P1104')[0]||'',idioma:QID[String(v(E,'wdt:P407')[0]||'').slice(3)]||'',portada:img?new URL(img,'https://inventaire.io').href:''};
+  const O=obras.find(Boolean), forma={Q8261:'Novela',Q49084:'Relato',Q25379:'Teatro'}[String(v(O,'wdt:P7937')[0]||'').slice(3)];
+  return {titulo:v(E,'wdt:P1476')[0]||(E.labels||{}).fromclaims||'',autor:[...new Set(obras.flatMap(o=>v(o,'wdt:P50')))].map(nom).filter(Boolean).join(', ')||v(E,'wdt:P2093').join(', '),editorial:v(E,'wdt:P123').map(nom).filter(Boolean)[0]||'',
+    anio:anioDe(v(E,'wdt:P577')[0]),paginas:v(E,'wdt:P1104')[0]||'',idioma:QID[String(v(E,'wdt:P407')[0]||'').slice(3)]||'',coleccion:v(E,'wdt:P195').map(nom).filter(Boolean)[0]||'',primera:anioDe(v(O,'wdt:P577')[0]),
+    generos:forma?[forma]:generosDe([((O||{}).descriptions||{}).es||'']),wiki:(((O||{}).sitelinks||{}).eswiki||{}).title||'',portada:img?new URL(img,'https://inventaire.io').href:''};
+}
+/* Los catálogos describen la materia de mil formas: aquí se reduce a los géneros de la app */
+const GENEROS=[['Poesía',/\bpoe(try|ms|sía|mario|sías)\b/i],['Teatro',/\b(drama|plays|teatro|obra teatral)\b/i],['Relato',/\b(short stories|cuentos|relatos)\b/i],['Intriga',/\b(detective|mystery|thrillers?|suspense|polic[ií]ac[ao]s?|novela negra|crime fiction)\b/i],['Infantil',/\b(juvenile|children'?s|infantil|juvenil)\b/i],['Cómic',/\b(comics?|cómics?|graphic novels?|historieta)\b/i],['Ensayo',/\b(essays?|ensayos?)\b/i],['Cocina',/\b(cooking|cookery|cocina)\b/i],['Novela',/\b(novels?|novelas?|fiction|ficción)\b/i],['Biografía',/\b(biograph(y|ies)|autobiography|biografías?|memorias|memoirs?)\b/i],['Historia',/\b(history|historia)\b/i]];
+function generosDe(l){const s=l.join(' | ');let g=GENEROS.filter(x=>x[1].test(s)).map(x=>x[0]);if(g.includes('Novela'))g=g.filter(x=>!['Historia','Biografía','Ensayo'].includes(x));return g.slice(0,2)}
+/* Solo los párrafos en español: una sinopsis en inglés taparía el hueco para siempre */
+function enEspanol(t){
+  const n=(s,x)=>(s.match(x)||[]).length;
+  return limpia(String(t||'').replace(/\r/g,'').split(/\n\s*-{3,}\s*\n|\n{2,}/).map(s=>s.replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_#]+/g,'').trim())
+    .filter(s=>s.length>60&&n(s,/\b(de|la|el|que|los|las|una?|en|su|con|del|por)\b/gi)>3*n(s,/\b(the|of|and|is|to|in|his|her|with|by)\b/gi)).join('\n\n')).slice(0,1500);
+}
+const coleccion=s=>String(s||'').replace(/^\s*colecci[oó]n\s+/i,'').replace(/\s*(--|;)\s*/g,', ').replace(/[\s.,]+$/,'');
+function deDetalles(j,i){const D=((j&&j['ISBN:'+i])||{}).details;if(!D)return {};
+  return {paginas:D.number_of_pages||'',idioma:IDIOMAS[String(((D.languages||[])[0]||{}).key||'').split('/').pop()]||'',coleccion:coleccion((D.series||[])[0]),generos:generosDe([...(D.genres||[]),...(D.subjects||[])]),
+    sinopsis:enEspanol(D.description&&D.description.value||D.description),obra:/^\/works\/OL\w+$/.test(((D.works||[])[0]||{}).key)?D.works[0].key:''}}
+/* Artículo de Wikipedia: el que enlaza el catálogo o, si no, uno con el mismo título que nombre al autor */
+async function sinopsisWiki(d,titulo){
+  const W='https://es.wikipedia.org/', pal=s=>llano(s).replace(/\(.*?\)/g,' ').replace(/[^a-z0-9]+/g,' ').trim(), firma=t=>t.length>60?t+' (Wikipedia)':'';
+  if(titulo){const j=await pideJSON(W+'api/rest_v1/page/summary/'+encodeURIComponent(titulo.replace(/ /g,'_')));return j.type==='standard'?firma(String(j.extract||'').trim()):''}
+  const ap=pal(d.autor).split(' ').filter(x=>x.length>3);if(!ap.length)return '';
+  const j=await pideJSON(W+'w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=4&prop=extracts&exintro=1&explaintext=1&exlimit=4&gsrsearch='+encodeURIComponent(d.titulo+' '+d.autor));
+  const p=Object.values(j.query&&j.query.pages||{}).find(x=>pal(x.title)===pal(d.titulo.split(':')[0])&&ap.filter(a=>llano(x.extract).includes(a)).length>=Math.min(2,ap.length)&&/\b(novela|libro|obra|poemario|ensayo|cuento|relato)/i.test(x.extract));
+  return p?firma(p.extract.replace(/\n+/g,'\n\n').trim().slice(0,1500)):'';
 }
 function deOpenLibrary(j,i){const O=j&&j['ISBN:'+i];return O?{titulo:O.title||'',autor:(O.authors||[]).map(a=>a.name).join(', '),editorial:((O.publishers||[])[0]||{}).name||'',anio:anioDe(O.publish_date),paginas:O.number_of_pages||'',portada:(O.cover||{}).large||(O.cover||{}).medium||''}:{}}
-function deCitoid(j){const C=Array.isArray(j)&&j[0];return C&&C.itemType==='book'?{titulo:C.title||'',autor:(C.author||[]).map(a=>a.filter(Boolean).join(' ')).join(', '),editorial:C.publisher||'',anio:anioDe(C.date),paginas:parseInt(C.numPages)||'',idioma:IDIOMAS[String(C.language||'').slice(0,2)]||''}:{}}
-async function consulta(i){
-  let falla=false;const pide=(u,f,ms)=>pideJSON(u,ms).then(j=>f(j,i)).catch(e=>{if(e.message!=='404')falla=true;return {}});
-  const l=await Promise.all([pide('https://openlibrary.org/api/books?format=json&jscmd=data&bibkeys=ISBN:'+i,deOpenLibrary),
-    pide('https://inventaire.io/api/entities/by-uris?autocreate=true&relatives=wdt:P629|wdt:P50|wdt:P123&uris=isbn:'+i,deInventaire,15000),...(P.google?[pide(urlGoogle(i,P.google),deGoogle)]:[])]);
-  if(P.google)l.unshift({...l[2],portada:''}); /* Google manda en los datos; en la portada, los que dejan guardarla */
-  const une=()=>{const d={titulo:'',autor:'',editorial:'',anio:'',paginas:'',sinopsis:'',idioma:'',portada:''};for(const x of l)for(const k in d)if(!d[k]&&x[k])d[k]=x[k];return d};
-  let d=une();
-  /* Los catálogos de bibliotecas, a través de Wikipedia, solo si falta lo principal: tardan más */
-  if(!d.titulo||!d.autor){l.push(await pide('https://es.wikipedia.org/api/rest_v1/data/citation/mediawiki/'+i,deCitoid,15000));d=une()}
+function deCitoid(j){const C=Array.isArray(j)&&j[0];return C&&C.itemType==='book'?{titulo:C.title||'',autor:(C.author||[]).map(a=>a.filter(Boolean).join(' ')).join(', '),editorial:C.publisher||'',anio:anioDe(C.date),paginas:parseInt(C.numPages)||'',coleccion:C.series?coleccion(C.series)+(C.seriesNumber?', '+C.seriesNumber:''):'',generos:generosDe((C.tags||[]).map(x=>x.tag||'')),idioma:IDIOMAS[String(C.language||'').slice(0,2)]||''}:{}}
+/* avisa(d,fase) se llama cada vez que llega algo nuevo, para enseñarlo sin esperar a los demás */
+async function consulta(i,avisa=()=>{}){
+  let falla=false;const S=[{},{},{},{},{}]; /* por orden de confianza: Google, Open Library, Inventaire, Wikipedia y la ficha larga de Open Library */
+  const une=()=>{const d={titulo:'',autor:'',editorial:'',coleccion:'',anio:'',primera:'',paginas:'',generos:[],sinopsis:'',idioma:'',portada:''}, hay=x=>Array.isArray(x)?x.length:x;
+    for(const x of S)for(const k in d)if(k!=='portada'&&!hay(d[k])&&hay(x[k]))d[k]=x[k];
+    d.portada=S[1].portada||S[2].portada||S[0].portada||'';return d}; /* en la portada, antes los que dejan guardarla */
+  const pide=(n,u,f,ms)=>pideJSON(u,ms).then(j=>f(j,i)).catch(e=>{if(e.message!=='404')falla=true;return {}}).then(d=>{S[n]=d;const x=une();if(x.titulo)avisa(x,'datos')});
+  const flojo=()=>{const d=une();return !d.titulo||!d.autor};
+  /* Los catálogos de bibliotecas, a través de Wikipedia, tardan más: se piden si Open Library no lo tiene completo, sin esperar a Inventaire */
+  let wiki=null;const masWiki=()=>wiki=wiki||pide(3,'https://es.wikipedia.org/api/rest_v1/data/citation/mediawiki/'+i,deCitoid,12000);
+  const g=P.google?pide(0,urlGoogle(i,P.google),deGoogle):Promise.resolve();
+  await Promise.all([g,
+    Promise.all([g,pide(1,'https://openlibrary.org/api/books?format=json&jscmd=data&bibkeys=ISBN:'+i,deOpenLibrary)]).then(()=>{if(flojo())return masWiki()}),
+    pide(4,'https://openlibrary.org/api/books?format=json&jscmd=details&bibkeys=ISBN:'+i,deDetalles),
+    pide(2,'https://inventaire.io/api/entities/by-uris?autocreate=true&relatives=wdt:P629|wdt:P50|wdt:P123|wdt:P195&uris=isbn:'+i,deInventaire,12000)]);
+  const d=une();
   if(!d.titulo)return falla?{error:1}:null;
-  if(/^https?:/.test(d.portada)){d.portada=d.portada.replace(/^http:/,'https:');
-    /* Si el servidor lo permite, se guarda la imagen para verla sin conexión; si no, queda el enlace */
-    try{const c=new AbortController(),t=setTimeout(()=>c.abort(),7000);const r=await fetch(d.portada,{signal:c.signal});const b=r.ok&&await r.blob();clearTimeout(t);if(b&&/^image\//.test(b.type)&&b.size>1500)d.fotoBlob=await reduce(b)}catch(e){}
-  }
+  d.portada=/^https?:/.test(d.portada)?d.portada.replace(/^http:/,'https:'):'';avisa(d,'detalles');
+  /* Si el servidor lo permite, se guarda la imagen para verla sin conexión; si no, queda el enlace */
+  const foto=async()=>{if(!d.portada)return;try{const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);const r=await fetch(d.portada,{signal:c.signal});const b=r.ok&&await r.blob();clearTimeout(t);if(b&&/^image\//.test(b.type)&&b.size>1500)d.fotoBlob=await reduce(b)}catch(e){}};
+  const sinopsis=async()=>{
+    if(d.sinopsis)return;
+    const [o,w]=await Promise.all([S[4].obra?pideJSON('https://openlibrary.org'+S[4].obra+'.json').catch(()=>null):null,sinopsisWiki(d,S[2].wiki).catch(()=>'')]);
+    d.sinopsis=(o&&enEspanol(o.description&&o.description.value||o.description))||w||'';
+    if(!d.generos.length)d.generos=w?generosDe([w.split('.')[0]]):[];
+    if(!d.generos.length&&o&&(o.subjects||[]).some(s=>/^(fiction|novela|ficción|spanish fiction)$/i.test(s)))d.generos=['Novela'];
+    if(d.sinopsis)avisa(d,'detalles');
+  };
+  await Promise.all([foto(),sinopsis()]);
   return d;
+}
+/* Barra de trabajo: sin número, va y viene; con número (0 a 1), avanza; false la quita */
+function barra(el,x){if(!el)return;el.hidden=x===false;el.classList.toggle('va',x===undefined);el.firstElementChild.style.width=typeof x==='number'?Math.round(x*100)+'%':''}
+const BARRA=id=>`<div class="prog" id="${id}" hidden><i></i></div>`;
+/* Rellena los huecos de un libro ya guardado. Dice si ha cambiado algo */
+async function aplicaDatos(id,d){
+  const b=books.find(x=>x.id===id);if(!b||!d||d.error)return false; /* pudo borrarse mientras tanto */
+  const r=Datos.completa(b,{...d,anio:num(d.anio),primera:num(d.primera),paginas:num(d.paginas),idioma:b.idioma||d.idioma});let foto;
+  if(!b.foto&&!b.portada){if(d.fotoBlob){foto=d.fotoBlob;r.l.foto=true;r.cambia=true}else if(d.portada){r.l.portada=d.portada;r.cambia=true}}
+  if(r.cambia)await guarda({libro:r.l,foto});return r.cambia;
 }
 
 /* ---------- clave de Google Books y huecos por completar ---------- */
@@ -419,7 +472,7 @@ function fuentes(){
   hoja(cab('Datos de los libros','Lo que la app busca con el ISBN')+`<div class="hoja-b">
     <div class="campo"><label for="kG">Clave de Google Books</label><div class="linea"><input id="kG" value="${esc(P.google||'')}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…"><button class="btn" id="kVa">Comprobar y guardar</button></div>
     <p class="nota" id="kN" role="status">${P.google?'Puesta en este dispositivo.':'Opcional. Con ella salen más autores y sinopsis. Se queda en este dispositivo y no va en las copias.'}</p></div>
-    <div class="bloque"><h3>Completar huecos</h3><p>${n?`${plural(n,'libro tiene','libros tienen')} ISBN pero ${n===1?'le':'les'} falta autor, sinopsis o portada. Solo se rellena lo que esté en blanco.`:'Ningún libro con ISBN tiene huecos.'}</p>${n?'<button class="btn" id="kC">Completar ahora</button>':''}<p class="nota" id="kCN" role="status"></p></div>${books.some(b=>Datos.leFalta(b).length)?'<div class="bloque"><h3>¿Sigue faltando?</h3><p>Tu IA puede completar autor, género y sinopsis sin fotos, a partir del título o del ISBN.</p><a class="btn" href="copia.html?completar">Completar con tu IA</a></div>':''}</div>
+    <div class="bloque"><h3>Completar huecos</h3><p>${n?`${plural(n,'libro tiene','libros tienen')} ISBN pero ${n===1?'le':'les'} falta autor, sinopsis o portada. Solo se rellena lo que esté en blanco.`:'Ningún libro con ISBN tiene huecos.'}</p>${n?'<button class="btn" id="kC">Completar ahora</button>':''}<p class="nota" id="kCN" role="status"></p>${BARRA('bC')}</div>${books.some(b=>Datos.leFalta(b).length)?'<div class="bloque"><h3>¿Sigue faltando?</h3><p>Tu IA puede completar autor, género y sinopsis sin fotos, a partir del título o del ISBN.</p><a class="btn" href="copia.html?completar">Completar con tu IA</a></div>':''}</div>
     <div class="hoja-p">${P.google?'<button class="btn peligro" id="kQ">Quitar clave</button>':''}<button class="btn pri fin" data-hacer="cierra">Cerrar</button></div>`,{alCerrar:()=>{vivo=false}});
   const N=$('#kN');
   $('#kVa').onclick=async()=>{const k=$('#kG').value.trim();if(!k){N.textContent='Pega antes la clave.';return}$('#kVa').disabled=true;N.textContent='Comprobando…';const m=await pruebaClave(k);if(!vivo)return;$('#kVa').disabled=false;if(m){N.textContent=m;return}pref({google:k});fuentes();$('#kN').textContent='Funciona. Guardada en este dispositivo.'};
@@ -428,11 +481,9 @@ function fuentes(){
     if(!navigator.onLine){$('#kCN').textContent='Hace falta conexión.';return}
     c.disabled=true;const l=conHuecos();let si=0,mal=0;
     for(const [i,b0] of l.entries()){if(!vivo)break;$('#kCN').textContent=`${i+1} de ${l.length}: ${corto(b0.titulo)}`;
+      barra($('#bC'),i/l.length);
       const d=await consulta(isbn13(b0.isbn)).catch(()=>null);if(!d||d.error){if(d)mal++;continue}
-      const b=books.find(x=>x.id===b0.id);if(!b)continue; /* pudo editarse o borrarse mientras tanto */
-      const r=Datos.completa(b,{...d,anio:num(d.anio),paginas:num(d.paginas),idioma:''});let foto;
-      if(!b.foto&&!b.portada){if(d.fotoBlob){foto=d.fotoBlob;r.l.foto=true;r.cambia=true}else if(d.portada){r.l.portada=d.portada;r.cambia=true}}
-      if(r.cambia)try{await guarda({libro:r.l,foto});si++}catch(e){break}
+      try{if(await aplicaDatos(b0.id,d))si++}catch(e){break}
     }
     pinta();const t=`${plural(si,'libro completado','libros completados')}${mal?`. En ${mal} no ha habido respuesta: prueba luego`:''}.`;if(vivo){fuentes();$('#kCN').textContent=t}else di(t);
   };

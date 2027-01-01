@@ -28,7 +28,7 @@ function normaliza(r){
   return {
     id:/^(b|seed)-[\w-]+$/.test(r.id)?r.id:uid(),
     titulo:txt(r.titulo,r.title)||'(Sin título)',autor:txt(r.autor,r.author),editorial:txt(r.editorial,r.publisher),coleccion:txt(r.coleccion,r.collection),
-    anio:num(r.anio||r.year),paginas:num(r.paginas||r.pages),idioma:txt(r.idioma,r.language),
+    anio:num(r.anio||r.year),primera:num(r.primera),paginas:num(r.paginas||r.pages),idioma:txt(r.idioma,r.language),
     generos:lista(r.generos||r.genre),temas:lista(r.temas||r.tags),sinopsis:txt(r.sinopsis,r.synopsis),
     estado:ESTADOS[r.estado]?r.estado:'porleer',valoracion:Math.max(0,Math.min(5,parseInt(r.valoracion||r.rating)||0)),
     ubicacion:txt(r.ubicacion),isbn:txt(r.isbn),color:/^#[0-9a-f]{6}$/i.test(r.color)?r.color:'',
@@ -55,7 +55,7 @@ const provisional=s=>/^Libro 97\d{11}$/.test(s||'');
 /* Lo que tu IA puede completar: la portada no */
 const leFalta=b=>[provisional(b.titulo)&&'titulo',!b.autor&&'autor',!b.sinopsis&&'sinopsis',!b.generos.length&&'generos'].filter(Boolean);
 /* Rellena solo lo que está en blanco. No toca estado, préstamo ni valoración puestos */
-function completa(m,n){const l={...m};let cambia=false;if(provisional(l.titulo)&&n.titulo&&!provisional(n.titulo)){l.titulo=n.titulo;cambia=true}for(const k of['autor','editorial','coleccion','anio','paginas','idioma','generos','temas','sinopsis','valoracion','ubicacion','isbn','color','notas','digital']){const v=x=>Array.isArray(x)?x.length>0:!!x;if(!v(l[k])&&v(n[k])){l[k]=n[k];cambia=true}}return {l,cambia}}
+function completa(m,n){const l={...m};let cambia=false;if(provisional(l.titulo)&&n.titulo&&!provisional(n.titulo)){l.titulo=n.titulo;cambia=true}for(const k of['autor','editorial','coleccion','anio','primera','paginas','idioma','generos','temas','sinopsis','valoracion','ubicacion','isbn','color','notas','digital']){const v=x=>Array.isArray(x)?x.length>0:!!x;if(!v(l[k])&&v(n[k])){l[k]=n[k];cambia=true}}return {l,cambia}}
 /* ISBN: todo a 13 cifras, comprobando la cifra de control */
 function isbn13(s){
   s=String(s||'').toUpperCase().replace(/[^0-9X]/g,'');

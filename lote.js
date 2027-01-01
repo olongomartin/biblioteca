@@ -122,29 +122,33 @@ const heic=n=>/\.hei[cf]$/i.test(n), HEIC='Las fotos .heic del iPhone no se abre
 function serie(ini={}){
   const pc=!!ini.files||!matchMedia('(any-pointer:coarse)').matches, M=new Map();let resto=[],leyendo=false,flujo=null,vivo=true,ult='';
   hoja(cab(ini.files?'Libros de tus fotos':'Escanear códigos',pc?'Con las fotos que hiciste con el móvil':'Pasa los códigos uno tras otro. No hace falta esperar')+`<div class="hoja-b"><div class="visor" id="visor" ${pc?'hidden':''}><video id="vid" playsinline muted autoplay></video></div><p class="nota" id="nCam" role="status">${pc?'Elige todas las fotos de golpe: códigos de barras y portadas, mezclados.':'Abriendo la cámara…'}</p>
-    <div class="campo"><label for="sSitio">Dónde están (se pone en todos)</label><input id="sSitio" value="${esc(ini.sitio||'')}" placeholder="Salón, estante 2" autocomplete="off"></div><ul class="filas" id="sLista"></ul></div>
+    ${BARRA('bSerie')}<ul class="filas" id="sLista"></ul><div class="campo" style="margin-top:14px"><label for="sSitio">Dónde están (se pone en todos)</label><input id="sSitio" value="${esc(ini.sitio||'')}" placeholder="Salón, estante 2" autocomplete="off"></div></div>
     <div class="hoja-p"><label class="btn">${ini.files?'Más fotos':pc?'Elegir fotos':'Usar fotos'}<input type="file" id="fSerie" accept="image/*,.heic,.heif" multiple hidden></label>${pc&&!ini.files?'<button class="btn" id="sCam">Usar la cámara</button>':''}<button class="btn pri fin" id="sGuarda" disabled>Guardar</button></div>`,
     {sucio:()=>M.size+resto.length>0,alCerrar:()=>{vivo=false;if(flujo)flujo.getTracks().forEach(t=>t.stop())}});
   const nota=t=>{if(vivo)$('#nCam').textContent=t};
-  const lis=()=>{if(!vivo)return;const l=[...M].reverse();$('#sLista').innerHTML=l.map(([i,x])=>`<li><label>${x.d&&x.d.fotoBlob?`<img src="${x.u=x.u||URL.createObjectURL(x.d.fotoBlob)}" alt="">`:'<span class="mini"></span>'}<span class="d">${esc(x.d&&x.d.titulo||i)}<small>${esc(x.d&&x.d.titulo?x.d.autor:x.fin?'Sin datos. Se guarda con su ISBN para completarlo luego':'Buscando…')}</small></span></label><button class="btn" data-q="${i}" aria-label="Quitar ${esc(x.d&&x.d.titulo||i)}">Quitar</button></li>`).join('');
+  const lis=()=>{if(!vivo)return;const l=[...M].reverse();$('#sLista').innerHTML=l.map(([i,x])=>`<li><label>${x.d&&x.d.fotoBlob?`<img src="${x.u=x.u||URL.createObjectURL(x.d.fotoBlob)}" alt="">`:'<span class="mini"></span>'}<span class="d">${esc(x.d&&x.d.titulo||i)}<small>${esc(x.d&&x.d.titulo?x.d.autor:x.fin?'Sin datos. Se guarda con su ISBN para completarlo luego':'Buscando título y autor…')}</small>${x.fin?'':'<div class="prog va"><i></i></div>'}</span></label><button class="btn" data-q="${i}" aria-label="Quitar ${esc(x.d&&x.d.titulo||i)}">Quitar</button></li>`).join('');
     $('#sLista').querySelectorAll('li').forEach(x=>x.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px');$('#sGuarda').disabled=leyendo||!(M.size+resto.length);$('#sGuarda').textContent=M.size?`Guardar ${M.size}`+(resto.length?' y seguir':''):resto.length?'Seguir con '+plural(resto.length,'portada','portadas'):'Guardar'};
   /* De dos en dos, para no saturar los buscadores */
-  const cola=[];let yendo=0;const tira=()=>{while(yendo<2&&cola.length){const i=cola.shift(),x=M.get(i);if(!x)continue;yendo++;consulta(i).then(d=>{x.d=d&&!d.error?d:null}).catch(()=>{}).then(()=>{x.fin=true;yendo--;lis();tira()})}};
+  const cola=[];let yendo=0;const tira=()=>{while(yendo<2&&cola.length){const i=cola.shift(),x=M.get(i);if(!x)continue;yendo++;consulta(i,d=>{x.d=d;lis()}).then(d=>{x.d=d&&!d.error?d:null}).catch(()=>{}).then(()=>{x.fin=true;x.ok(x.d);yendo--;lis();tira()})}};
+  const leido=i=>{const v=$('#visor');if(!v||v.hidden)return;v.classList.remove('bien');void v.offsetWidth;v.classList.add('bien')};
   const pon=i=>{if(M.has(i)){if(ult!==i)nota('Ese ya está en la lista.');ult=i;return}ult=i;const y=buscaIsbn(i);if(y){nota(`Ya lo tienes: «${corto(y.titulo)}».`);return}
-    if(navigator.vibrate)navigator.vibrate(60);M.set(i,{fin:!navigator.onLine});nota(plural(M.size,'libro leído','libros leídos')+'. Siguiente.');if(navigator.onLine){cola.push(i);tira()}lis()};
+    if(navigator.vibrate)navigator.vibrate(60);const x={fin:!navigator.onLine};x.p=new Promise(ok=>x.ok=ok);M.set(i,x);leido();nota('Código leído. Puedes pasar el siguiente.');if(navigator.onLine){cola.push(i);tira()}lis()};
   $('#sLista').onclick=e=>{const q=e.target.dataset.q;if(q){M.delete(q);ult='';lis()}};
   const fotos=async fs=>{
     const rotas=[];let sin=0,antes=M.size;leyendo=true;lis();
-    for(const [k,f] of fs.entries()){nota(`Mirando foto ${k+1} de ${fs.length}…`);const i=await leeFoto(f);if(!vivo)return;if(i)pon(i);else if(i===null)rotas.push(f.name);else{resto.push(f);sin++}}
-    leyendo=false;lis();
+    for(const [k,f] of fs.entries()){nota(`Mirando foto ${k+1} de ${fs.length}…`);barra($('#bSerie'),(k+.5)/fs.length);const i=await leeFoto(f);if(!vivo)return;if(i)pon(i);else if(i===null)rotas.push(f.name);else{resto.push(f);sin++}}
+    leyendo=false;barra($('#bSerie'),false);lis();
     /* Ni un código: son portadas, y se pasa directamente a ellas */
     if(ini.files&&sin&&sin===fs.length&&!M.size)return desde(resto,$('#sSitio').value.trim());
     nota([M.size>antes&&plural(M.size-antes,'código leído','códigos leídos'),fs.length-sin-rotas.length>M.size-antes&&'algunos ya los tenías',sin&&(sin===1?'1 foto sin código: se trata como portada':`${sin} fotos sin código: se tratan como portadas`)].filter(Boolean).join(', ')+'.'+(rotas.length?` No se abre ${rotas.slice(0,8).join(', ')}. ${rotas.some(heic)?HEIC:''}`:''));
   };
   $('#fSerie').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)fotos(fs)};
-  $('#sGuarda').onclick=async()=>{const sitio=$('#sSitio').value.trim(), faltan=[...M.values()].filter(x=>!x.d||!x.d.autor).length, otras=resto;$('#sGuarda').disabled=true;if(!M.size)return desde(otras,sitio);
-    const l=[...M].map(([i,{d}])=>({titulo:`Libro ${i}`,idioma:'',...(d?{...d,fotoBlob:undefined,generos:[]}:{}),isbn:i,ubicacion:sitio,blob:d&&d.fotoBlob||null}));
-    try{const r=await mete(l);cierra(true);pinta();persiste();const m=plural(r.nuevos,'libro añadido','libros añadidos');if(otras.length){await desde(otras,sitio);di(m+'. Ahora, las portadas.')}else if(faltan)di(`${m}, ${faltan===1?'1 con huecos':faltan+' con huecos'}`,'Completar',()=>fuentes());else di(m)}catch(e){di('No se han podido guardar. Puede que falte espacio.');const g=$('#sGuarda');if(g)g.disabled=false}};
+  $('#sGuarda').onclick=async()=>{const sitio=$('#sSitio').value.trim(), faltan=[...M.values()].filter(x=>x.fin&&(!x.d||!x.d.autor)).length, enCamino=[...M].filter(([,x])=>!x.fin), otras=resto;$('#sGuarda').disabled=true;if(!M.size)return desde(otras,sitio);
+    const l=[...M].map(([i,{d}])=>({titulo:`Libro ${i}`,idioma:'',...(d?{...d,fotoBlob:undefined}:{}),isbn:i,ubicacion:sitio,blob:d&&d.fotoBlob||null}));
+    try{const r=await mete(l);cierra(true);pinta();persiste();const m=plural(r.nuevos,'libro añadido','libros añadidos')+(enCamino.length?`. Completando datos de ${enCamino.length}…`:'');
+      /* No hay que esperar a los buscadores: lo que falte se rellena cuando llegue */
+      if(enCamino.length){let n=0;Promise.all(enCamino.map(async([i,x])=>{const d=await x.p,b=buscaIsbn(i);if(b&&d&&await aplicaDatos(b.id,d).catch(()=>false)){n++;pinta()}})).then(()=>{if($('#velo').hidden)di(n?plural(n,'libro completado','libros completados'):'No hay más datos de esos libros')})}
+      if(otras.length){await desde(otras,sitio);di(m+'. Ahora, las portadas.')}else if(faltan)di(`${m}, ${faltan===1?'1 con huecos':faltan+' con huecos'}`,'Completar',()=>fuentes());else di(m)}catch(e){di('No se han podido guardar. Puede que falte espacio.');const g=$('#sGuarda');if(g)g.disabled=false}};
   const cam=()=>camara(s=>{flujo=s},()=>vivo,nota,pon);if(ini.files)fotos(ini.files);else if(pc)$('#sCam').onclick=()=>{$('#sCam').hidden=true;$('#visor').hidden=false;cam()};else cam();
 }
 return {abre:abreLote,fotos:elige,carga,serie,instrucciones,laminas,lote:()=>L,pon:x=>{L=x}};
