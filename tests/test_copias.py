@@ -493,11 +493,11 @@ def test_cambiar_la_portada_de_un_digital(ctx, nav, web, tmp_path):
     p = ctx.new_page(); p.goto(web + "digital/"); p.set_input_files("#pick", dict(name="Cuento.txt", mimeType="text/plain", buffer=b"Hola mundo. " * 99)); p.click("[data-r=close]")
     f0 = exporta(p, web, tmp_path / "a.zip"); c = nav.new_context(accept_downloads=True); q = c.new_page(); importa(q, f0, web); va(q)
     p.goto(web + "digital/"); p.click("[data-a=menu]"); assert not p.locator("[data-a=tapa0]").count()
-    with p.expect_file_chooser() as e: p.click("[data-a=tapa]")
-    e.value.set_files(img("red")); p.click(".rec .si"); p.wait_for_selector("text=Portada cambiada"); assert p.locator(".file .cover img").count() == 1; p.reload(); p.wait_for_selector(".file .cover img")
-    f = exporta(p, web, tmp_path / "b.zip"); importa(q, f, web); va(q); q.goto(web + "digital/"); q.wait_for_selector(".file .cover img")
-    p.goto(web + "digital/"); p.click("[data-a=menu]"); p.click("[data-a=tapa0]"); p.wait_for_selector("text=Vuelve a tener"); p.click("[data-a=menu]"); assert not p.locator("[data-a=tapa0]").count(); p.keyboard.press("Escape"); assert p.locator(".file .cover img").count() == 0
-    importa(q, exporta(p, web, tmp_path / "c.zip"), web); va(q); q.goto(web + "digital/"); q.wait_for_selector(".file"); assert q.locator(".file .cover img").count() == 0; c.close()
+    with p.expect_file_chooser() as e: p.click(".acting [data-a=tapa]")
+    e.value.set_files(img("red")); p.click(".rec .si"); p.wait_for_selector("text=Portada cambiada"); assert p.locator(".file .tapa img").count() == 1; p.reload(); p.wait_for_selector(".file .tapa img")
+    f = exporta(p, web, tmp_path / "b.zip"); importa(q, f, web); va(q); q.goto(web + "digital/"); q.wait_for_selector(".file .tapa img")
+    p.goto(web + "digital/"); p.click("[data-a=menu]"); p.click("[data-a=tapa0]"); p.wait_for_selector("text=Vuelve a tener"); p.click("[data-a=menu]"); assert not p.locator("[data-a=tapa0]").count(); p.keyboard.press("Escape"); assert p.locator(".file .tapa img").count() == 0
+    importa(q, exporta(p, web, tmp_path / "c.zip"), web); va(q); q.goto(web + "digital/"); q.wait_for_selector(".file"); assert q.locator(".file .tapa img").count() == 0; c.close()
 
 
 def test_varios_a_la_vez(ctx, nav, web, tmp_path):
@@ -577,3 +577,11 @@ def test_solo_pasa_por_espanol_lo_que_lo_es(ctx, web):
     no = ["Fantastik kurgu edebiyatının eşsiz bir masalı, bir kahramanın kendi ağzıyla anlattığı öyküsü işte böyle başlıyor. Bir keder öyküsü bu, bir kurtuluş öyküsü.", "Dans une auberge perdue, un homme raconte pour la première fois la véritable histoire de sa vie, et les années qui ont fait de lui une légende.", "In una locanda sperduta un uomo racconta per la prima volta la vera storia della sua vita, gli anni che hanno fatto di lui una leggenda.", "Numa estalagem perdida, um homem conta pela primeira vez a verdadeira história da sua vida e os anos em que se tornou uma lenda.", "Der Junge erzählt die Geschichte seines Lebens in einem Gasthaus und die Musik, die ihn vor der Straße gerettet hat.", "A man tells for the first time the true story of his life in an inn, and the years that made him a legend."]
     assert p.evaluate("l=>l.map(x=>!!enEspanol(x))", si + no) == [True] * len(si) + [False] * len(no)
     assert p.evaluate("t=>sinMarcas(t)", "Compared to [Tad Williams][1] and [Martin](http://x.y). ([Source: note][5])\n\n[1]: https://a.b/\n[5]: https://c.d") == "Compared to Tad Williams and Martin."
+
+
+def test_digitales_como_papel(ctx, web):
+    p = ctx.new_page(); p.set_viewport_size(dict(width=1200, height=800)); p.goto(web + "digital/"); p.set_input_files("#pick", [dict(name=f"Documento {i}.txt", mimeType="text/plain", buffer=(f"Texto {i}. " + "Érase una vez un texto de prueba. " * 900).encode()) for i in range(4)]); p.wait_for_function("document.querySelectorAll('.ficha.file').length===4")
+    p.click("[data-a=menu] >> nth=0"); assert p.is_visible("#menu .ficha-d") and not p.is_visible("#reader"); p.click("[data-a=leido]"); p.wait_for_selector("text=Marcar por leer"); p.click("#menu [data-a=end]"); assert p.inner_text("[data-a=estado][data-id=leido]").startswith("1")
+    p.click("[data-a=estado][data-id=leido]"); assert p.locator(".file").count() == 1; p.click("[data-a=limpia]"); p.click("[data-a=estanteria]"); assert p.locator(".lomo").count() == 4; p.hover(".lomo >> nth=1"); assert p.is_visible("#globo"); p.select_option("#order", "name"); assert p.locator(".placa").all_inner_texts() == ["D"]; p.click(".lomo >> nth=1"); assert p.is_visible("#menu"); p.click("#menu [data-a=read]")
+    p.wait_for_selector("[data-r=cols]:visible"); two = p.inner_text(".rat"); ancho = lambda: p.evaluate("parseFloat(document.querySelector('.rtext').style.columnWidth)"); a = ancho(); p.click("[data-r=cols]"); b = ancho(); assert p.inner_text(".rat") != two and b > a and b == 680; p.click("[data-r=next]"); p.reload(); p.wait_for_selector("[data-r=cols]:visible"); assert ancho() == 680
+    p.click("[data-r=close]"); p.wait_for_selector(".sigue"); assert p.locator(".sigue").bounding_box()["height"] < 60; p.set_viewport_size(dict(width=320, height=700)); assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")

@@ -1,17 +1,25 @@
 /* Los colores de la biblioteca sobre el visor. El lector conserva los suyos. */
 :root,:root[data-theme=light]{--bg:#ece3d2;--card:#f6f0e3;--ink:#23201a;--soft:#5b5246;--line:#c9bda3;--navy:#23201a;--red:#962d2d;--main:#875b1d;--on:#fffaf0;--hi:#f3dfae;--zone:#e0d4bc}
 :root[data-theme=dark]{--bg:#211c16;--card:#2b241c;--ink:#f0e7d6;--soft:#b9ab95;--line:#4b4032;--navy:#f0e7d6;--red:#f09a90;--main:#d9aa62;--on:#231a0c;--hi:#57461f;--zone:#342c22}
-header{color:#f2e6cc}header .tools{gap:10px}header .tools .main{background:#dba850;border-color:#dba850;color:#1f2a33}
-header h1{display:flex;align-items:center;gap:10px;font-size:22px}header h1 img{width:44px;height:44px;border-radius:10px}
+header{color:#f2e6cc;padding:calc(14px + var(--head)) 0 0}header>:is(div,nav){max-width:1180px;padding-inline:max(18px,env(safe-area-inset-right))}header>div{gap:10px}header .tools{gap:10px}header .tools .main{background:#dba850;border-color:#dba850;color:#1f2a33;border-radius:9px;font-weight:600}
+header h1{font-size:1.5rem}header p{font-size:1rem;line-height:1.45}#shelf{max-width:1180px;padding-inline:max(18px,env(safe-area-inset-right))}
 .tabs :is(button,a){flex:none;display:flex;align-items:center;min-height:44px;color:#c3cdd6;padding:6px 0}.tabs{overflow-x:auto;scrollbar-width:none;padding-bottom:0}.tabs::-webkit-scrollbar{display:none}
-.bare header,header{padding-bottom:0}.now{padding-top:20px}
+.bare header,header{padding-bottom:0}
 .paper{list-style:none;margin:0;padding:0}.paper a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.paper b{display:block;font-weight:600}.paper small{color:var(--soft);font-size:14px}
 html[data-letra=grande] #shelf{zoom:1.16}
-@media(max-width:560px){header h1 img{display:none}header h1{font-size:21px}}
+@media(max-width:560px){header h1{font-size:1.3rem}}
 .bare #shelf{padding-top:16px}
 header{position:sticky;top:var(--sube,0px);z-index:21}
 .tabs .inicio{justify-content:center;width:44px;padding:0;margin:0 -11px 0 -10px;border:0;color:#f2e6cc}
-.open .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card)}.open .seg button{border:0;border-radius:0;background:none;font-weight:400;color:var(--soft);padding:8px 14px}.open .seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.grid.lineas{display:block;padding:0;border-top:1px solid var(--line)}.lineas .file{grid-template-columns:42px minmax(0,1fr);gap:14px;align-items:center;position:relative;padding:8px 2px;border-bottom:1px solid var(--line)}.lineas .file .go{position:static}.lineas .file .go::before{content:"";position:absolute;inset:0}.lineas .cover{width:42px;box-shadow:none}.lineas .cloth span,.lineas .cloth i{display:none}.lineas .cap{align-items:center}.lineas .cap .rbtn{margin:0;position:relative;z-index:1}
-@media(hover:hover){.lineas .file .go:hover .cover{transform:none}.lineas .file:hover{background:var(--card)}}
+/* Las mismas vistas que en papel. La letra grande va con zoom, no con rem */
+html[data-letra]{font-size:16px}
+.mia .barra{padding:12px 0 8px}.mia .busca input{border:0;background:none;padding:0;min-height:0;height:2.75rem;font-size:1rem}.mia .busca .ic{width:18px;height:18px;color:var(--tinta2)}
+.mia .orden select{background-color:var(--ficha);border:1px solid var(--linea);border-radius:9px;min-height:2.75rem;font:inherit}.mia .libros{padding-top:18px}.mia .vacio h2{font-family:var(--serif);font-weight:400}
+.mia .tapa img{object-position:top}.tapa .lie{object-fit:contain!important;object-position:center!important;background:var(--papel2)}.tapa .track{position:absolute;inset:auto 0 0;z-index:1;border-radius:0;background:rgba(0,0,0,.4)}.tapa .track i{background:#e0aa3e}
+.leer{background:var(--laton);color:var(--laton-t);padding:0 1rem}.chip .ic{width:15px;height:15px}.pluma{display:inline-flex;align-items:center;gap:6px}.nueva{border-style:dashed}
+.sigue{display:flex;align-items:center;gap:10px;width:100%;min-height:2.6rem;margin:0 0 4px;padding:0 12px;border:0;border-radius:8px;background:var(--papel2);text-align:left;font-size:.95rem}.sigue span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sigue b{font-weight:600}.sigue small{color:var(--tinta2);font-size:.9rem}.sigue .ic{width:18px;height:18px;color:var(--laton)}
+#menu{overflow-y:auto}#menu .top{gap:16px}#menu .cara{width:6.2rem;flex:none;padding:0;border:0;background:none;min-height:0}#menu .tapa{font-size:.75rem;text-align:left}#menu h2{font:400 1.45rem/1.2 var(--serif);color:var(--tinta);hyphens:auto}
+.ficha-d{display:flex;flex-wrap:wrap;gap:10px}.ficha-d button{flex:1 1 9rem;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:9px}#menu dl,#menu .sinopsis{margin:0}#menu .sinopsis{margin-top:4px}
+@media(hover:hover){.sigue:hover{background:var(--ficha)}}
 :is(dialog,.rsheet) .top>.rbtn:last-child .ic{width:34px;height:34px}.bar [data-r=close] .ic{width:28px;height:28px}
+#shelf>.cats{margin-inline:-18px;padding-inline:18px}.mia{margin-top:-16px}.estados button,.seg button{border-radius:0}

@@ -1,0 +1,46 @@
+/* Lo que comparten las vistas de papel y de digitales: los tramos, la estantería y la ficha que sale al señalar un lomo */
+const Vistas=(()=>{
+'use strict';
+const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const huella=s=>{let h=7;for(const c of String(s))h=(h*31+c.codePointAt(0))>>>0;return h};
+const letra=s=>(/[a-z]|\d/.exec(Datos.llano(s))||['·'])[0].toUpperCase().replace(/\d/,'0-9');
+/* Junta los seguidos que comparten placa: autor, letra, década, sitio… */
+function tramos(l,f){const g=[];for(const b of l){const n=f?f(b):'',k=Datos.llano(n),u=g[g.length-1];if(u&&u.k===k)u.l.push(b);else g.push({k,n,l:[b]})}return g}
+/* d={titulo,autor,color,paginas,clase,attr} */
+function lomo(d,i,n){
+  const h=huella(d.titulo+d.autor), w=Math.round(Math.max(30,Math.min(68,d.paginas?22+d.paginas/14:36+h%11))), alto=184+h%56;
+  /* El último de un tramo, a veces, se apoya en los demás */
+  const apoya=i===n-1&&i>1&&h%3===0;
+  return `<button class="lomo t${h%5} ${d.clase||''} ${apoya?'apoya':''}" ${d.attr} aria-label="${esc(d.titulo)}${d.autor?', '+esc(d.autor):''}" style="--c:${d.color};width:${w}px;height:${alto}px"><span class="${w>=46?'dos':''}"><b>${esc(d.titulo)}</b>${w>=38&&d.autor?`<i>${esc(d.autor)}</i>`:''}</span></button>`;
+}
+const estanteria=(g,deLomo,placas)=>`<ul class="estanteria ${placas?'placas':''}">`+g.map(x=>`<li class="tramo" ${x.n?`style="min-width:${Math.min(210,Math.round(x.n.length*7.3)+26)}px"`:''}>${x.l.map((b,i)=>`<div class="hueco">${lomo(deLomo(b),i,x.l.length)}</div>`).join('')}${x.n?`<span class="placa" title="${esc(x.n)}">${esc(x.n)}</span>`:''}</li>`).join('')+'</ul>';
+/* Un tramo que sigue en otra balda repite allí su placa */
+function repite(){
+  const e=document.querySelector('.estanteria.placas');if(!e)return;e.querySelectorAll('.placa.sigue').forEach(x=>x.remove());const alto=parseFloat(getComputedStyle(e).getPropertyValue('--h'));
+  const l=[...e.querySelectorAll('.tramo')].map(t=>[t,Math.round(t.offsetHeight/alto)]);
+  for(const [t,n] of l){const p=t.querySelector('.placa');for(let i=1;p&&i<n;i++){const c=p.cloneNode(true);c.classList.add('sigue');c.setAttribute('aria-hidden','true');c.style.setProperty('--fila',i);t.append(c)}}
+}
+addEventListener('resize',repite);
+/* La ficha que sale al señalar un libro. Con el dedo: un toque la enseña y el segundo abre el libro */
+let senalado=null,dedo=false,ficha=null;const G=()=>document.getElementById('globo');
+document.addEventListener('pointerdown',e=>{dedo=e.pointerType==='touch'},true);
+function ensena(el){
+  const html=ficha&&ficha(el);if(!html)return;
+  if(senalado&&senalado!==el)senalado.classList.remove('alto');senalado=el;el.classList.add('alto');
+  const g=G();g.innerHTML=html;if(dedo)g.lastElementChild.insertAdjacentHTML('beforeend','<small class="otro">Toca otra vez para abrirlo</small>');g.hidden=false;
+  const r=el.getBoundingClientRect(),w=g.offsetWidth,h=g.offsetHeight,arriba=r.top-h-26;
+  g.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';g.style.top=(arriba>8?arriba:Math.min(innerHeight-h-8,r.bottom+14))+'px';
+}
+function esconde(){if(senalado)senalado.classList.remove('alto');senalado=null;const g=G();if(g)g.hidden=true}
+function globo(raiz,f){
+  ficha=f;const de=e=>e.target.closest('.lomo');
+  raiz.addEventListener('pointerover',e=>{const t=de(e);if(t&&e.pointerType!=='touch')ensena(t)});
+  raiz.addEventListener('pointerout',e=>{if(e.pointerType!=='touch'&&de(e)&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('.lomo')===senalado))esconde()});
+  raiz.addEventListener('focusin',e=>{const t=de(e);if(t&&!dedo&&t.matches(':focus-visible'))ensena(t)});
+  raiz.addEventListener('focusout',e=>{if(!dedo&&de(e))esconde()});
+}
+addEventListener('scroll',()=>{if(senalado)esconde()},{passive:true});
+/* Con el dedo, el primer toque en un lomo solo enseña: true si se queda ahí. Un toque fuera la quita */
+function toque(t){if(t&&t.classList.contains('lomo')&&dedo&&senalado!==t){ensena(t);return true}esconde();return false}
+return {huella,letra,tramos,estanteria,repite,globo,esconde,toque};
+})();
