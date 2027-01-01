@@ -27,7 +27,7 @@ function normaliza(r){
   const p=txt(r.portada,r.cover), added=Number(r.added)||Date.now(), d=r.digital;
   return {
     id:/^(b|seed)-[\w-]+$/.test(r.id)?r.id:uid(),
-    titulo:txt(r.titulo,r.title)||'(Sin título)',autor:txt(r.autor,r.author),editorial:txt(r.editorial,r.publisher),coleccion:txt(r.coleccion,r.collection),
+    titulo:txt(r.titulo,r.title)||'(Sin título)',autor:txt(r.autor,r.author),editorial:txt(r.editorial,r.publisher),coleccion:txt(r.coleccion,r.collection),edicion:txt(r.edicion),
     anio:num(r.anio||r.year),primera:num(r.primera),paginas:num(r.paginas||r.pages),idioma:txt(r.idioma,r.language),
     generos:lista(r.generos||r.genre),temas:lista(r.temas||r.tags),sinopsis:txt(r.sinopsis,r.synopsis),
     estado:ESTADOS[r.estado]?r.estado:'porleer',valoracion:Math.max(0,Math.min(5,parseInt(r.valoracion||r.rating)||0)),
@@ -55,7 +55,7 @@ const provisional=s=>/^Libro 97\d{11}$/.test(s||'');
 /* Lo que tu IA puede completar: la portada no */
 const leFalta=b=>[provisional(b.titulo)&&'titulo',!b.autor&&'autor',!b.sinopsis&&'sinopsis',!b.generos.length&&'generos'].filter(Boolean);
 /* Rellena solo lo que está en blanco. No toca estado, préstamo ni valoración puestos */
-function completa(m,n){const l={...m};let cambia=false;if(provisional(l.titulo)&&n.titulo&&!provisional(n.titulo)){l.titulo=n.titulo;cambia=true}for(const k of['autor','editorial','coleccion','anio','primera','paginas','idioma','generos','temas','sinopsis','valoracion','ubicacion','isbn','color','notas','digital']){const v=x=>Array.isArray(x)?x.length>0:!!x;if(!v(l[k])&&v(n[k])){l[k]=n[k];cambia=true}}return {l,cambia}}
+function completa(m,n){const l={...m};let cambia=false;if(provisional(l.titulo)&&n.titulo&&!provisional(n.titulo)){l.titulo=n.titulo;cambia=true}for(const k of['autor','editorial','coleccion','anio','primera','paginas','idioma','generos','temas','sinopsis','valoracion','ubicacion','isbn','color','edicion','notas','digital']){const v=x=>Array.isArray(x)?x.length>0:!!x;if(!v(l[k])&&v(n[k])){l[k]=n[k];cambia=true}}return {l,cambia}}
 /* ISBN: todo a 13 cifras, comprobando la cifra de control */
 function isbn13(s){
   s=String(s||'').toUpperCase().replace(/[^0-9X]/g,'');
@@ -85,6 +85,37 @@ function leeJSON(t){
   const lee=s=>{const d=prueba(s);if(d)return d;const l=rescata(s);return l.length?l:null};
   return lee(t)||(/[“”]/.test(t)?lee(t.replace(/[“”]/g,'"')):null);
 }
+/* ---------- Ediciones: la misma obra puede estar dos veces. Con datos se decide; sin datos se pregunta ---------- */
+const casaEd=b=>pal(b.editorial).replace(/\b(editorial|ediciones|editores|edicions|ed|grupo|libros|s a|sa|sl)\b/g,' ').replace(/\s+/g,' ').trim();
+const hayEd=b=>!!(isbn13(b.isbn)||b.editorial||b.anio);
+const describeEd=b=>[b.editorial,b.anio,b.edicion,!b.editorial&&!b.anio&&isbn13(b.isbn)?'ISBN '+isbn13(b.isbn):''].filter(Boolean).join(', ');
+/* Todo lo que trae a ya está igual en b */
+const yaEsta=(a,b)=>['editorial','coleccion','edicion','anio','primera','paginas','idioma','sinopsis','notas','generos','temas'].every(k=>Array.isArray(a[k])?a[k].every(x=>b[k].includes(x)):!a[k]||pal(a[k])===pal(b[k]))&&(!a.isbn||isbn13(a.isbn)===isbn13(b.isbn));
+function relacion(a,b){
+  const i=isbn13(a.isbn),j=isbn13(b.isbn), obra=clave(a)===clave(b);
+  if(i&&j&&i===j)return 'misma';
+  if(!obra&&!parecido(a,b))return null;
+  if(i&&j)return 'otra';
+  const x=casaEd(a),y=casaEd(b), dist=x&&y&&!x.includes(y)&&!y.includes(x);
+  if(dist||(a.anio&&b.anio&&a.anio!==b.anio))return 'otra';
+  if(!obra)return 'duda';
+  if(yaEsta(a,b)&&(hayEd(a)||!hayEd(b)))return 'igual';
+  return x&&y&&a.anio&&b.anio?'misma':'duda';
+}
+/* Busca la obra entre los libros. Manda la coincidencia más segura */
+function indice(l){
+  const M=new Map(),I=new Map(), mete=b=>{const k=raiz(b.titulo);M.has(k)?M.get(k).push(b):M.set(k,[b]);const i=isbn13(b.isbn);if(i&&!I.has(i))I.set(i,b)};l.forEach(mete);
+  const busca=(a,no)=>{const s=I.get(isbn13(a.isbn));if(s&&!(no&&no.has(s.id)))return {b:s,rel:'misma'};let m=null;
+    for(const b of M.get(raiz(a.titulo))||[]){if(no&&no.has(b.id))continue;const rel=relacion(a,b),v=['otra','duda','misma','igual'].indexOf(rel);if(rel&&(!m||v>m.v))m={b,rel,v}}return m};
+  return {busca,mete};
+}
+/* Lo que se pregunta cuando no se sabe si es la misma edición. d = {que, nota} */
+function controlEd(esc,{rel,k,d,q}){
+  const ed=describeEd(q);
+  return `<div class="decide"><small>Tienes «${esc(q.titulo)}»${ed?' ('+esc(ed)+')':', sin datos de la edición'}. ${rel==='otra'?'Esta es otra edición: se añade aparte.':'No sé si es la misma edición.'}</small>${rel==='duda'?`<select data-que="${esc(k)}" aria-label="Qué hacer con ${esc(q.titulo)}"><option value="">Elige qué hacer</option><option value="no" ${d.que==='no'?'selected':''}>No importarlo</option><option value="mismo" ${d.que==='mismo'?'selected':''}>Es el mismo: completar lo que falte</option><option value="nueva" ${d.que==='nueva'?'selected':''}>Es otra edición: añadirla aparte</option></select>`:''}${rel==='otra'||d.que==='mismo'||d.que==='nueva'?`<input data-nota="${esc(k)}" value="${esc(d.nota||'')}" placeholder="Nota de la edición (opcional): bolsillo, firmado…" aria-label="Nota de la edición" autocomplete="off">`:''}</div>`;
+}
+const conNota=(b,nota)=>nota&&nota.trim()?{...b,edicion:[b.edicion,nota.trim()].filter(Boolean).join('; ')}:b;
+
 /* Un fichero se reconoce por nombre y tamaño: así casa también en otro dispositivo */
 const mismo=(a,b)=>!!a&&!!b&&a.name.normalize()===b.name.normalize()&&a.size===b.size;
 const tituloDe=f=>{const n=f.name.replace(/\.[^.]+$/,''),i=f.ext==='epub'||f.free?n.lastIndexOf(' - '):-1;return i>0?[n.slice(0,i),n.slice(i+3)]:[n,'']};
@@ -117,5 +148,5 @@ function aspecto(){const p=prefs(),o=p.tema==='oscuro'||(p.tema!=='claro'&&match
 aspecto();try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',aspecto)}catch(e){}
 /* Al volver atrás, el navegador puede enseñar la página como estaba: se recarga para ver los datos de ahora */
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-return {ESTADOS,uid,llano,plural,abrePapel,abreVisor,pide,tx,lee,todos,SEGURA,lista,num,normaliza,separa,clave,parecido,provisional,leFalta,completa,isbn13,leeJSON,esPlantilla,mismo,tituloDe,ficheroDe,prefs,pref,borrados,anotaBorrado,olvidaBorrado,copiaVisor,anotaCopia,deja,recoge,hoy,entrega,aspecto};
+return {ESTADOS,uid,llano,plural,abrePapel,abreVisor,pide,tx,lee,todos,SEGURA,lista,num,normaliza,separa,clave,parecido,provisional,leFalta,completa,relacion,indice,describeEd,hayEd,controlEd,conNota,isbn13,leeJSON,esPlantilla,mismo,tituloDe,ficheroDe,prefs,pref,borrados,anotaBorrado,olvidaBorrado,copiaVisor,anotaCopia,deja,recoge,hoy,entrega,aspecto};
 })();

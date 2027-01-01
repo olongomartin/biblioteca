@@ -224,7 +224,8 @@ def test_la_ia_no_pisa_ni_repite(ctx, web, tmp_path):
     a = json_ia(tmp_path / "libros-1.json", dict(titulo="CIEN ANOS DE SOLEDAD", autor="García Márquez, Gabriel", editorial="Cátedra", sinopsis="Macondo", portada=PNG), dict(titulo="Nada", autor="Carmen Laforet", portada="data:image/jpeg;base64,aW52ZW50YWRv"),
                 dict(titulo="Nemo: una novela", autor="G. Hidalgo"), dict(titulo="Patria", autor="Fernando Aramburu", isbn=""))
     b = json_ia(tmp_path / "libros-total.json", dict(titulo="Nada", autor="Carmen Laforet", editorial="Destino"), dict(titulo="Patria", autor="Aramburu, Fernando", portada=PNG))
-    importa(p, [a, b], web); assert p.is_visible("text=2 repetidos") and p.is_visible("text=Completan lo que te falta") and p.is_visible("text=Tienes «Nemo»"); assert p.inner_text("#va") == "Importar 3" and not p.locator("#mTot").count(); va(p)
+    importa(p, [a, b], web); assert p.is_visible("text=2 repetidos") and p.is_visible("text=Tienes «Nemo»"); assert p.inner_text("#va") == "Importar 2" and not p.locator("#mTot").count()
+    p.locator("li", has_text="CIEN ANOS").locator("select").select_option("mismo"); assert p.inner_text("#va") == "Importar 3"; va(p)
     L = {x["titulo"]: x for x in datos(p)["libros"]}; assert len(L) == 4
     c = L["Cien años de soledad"]; assert (c["editorial"], c["valoracion"], c["estado"], c["foto"], c["id"]) == ("Cátedra", 5, "leido", True, "b-1") and c["autor"] == "Gabriel García Márquez"
     assert L["Nada"]["editorial"] == "Destino" and not L["Nada"]["foto"] and L["Patria"]["foto"]
@@ -417,3 +418,40 @@ def test_wikipedia_solo_si_es_ese_libro(ctx, web):
     ctx.route("https://es.wikipedia.org/w/**", lambda r: r.fulfill(json=dict(query=dict(pages={"1": dict(title="Patria", extract="Patria es la tierra natal o adoptiva de una persona, obra del tiempo y la costumbre."), "2": dict(title="Patria (novela)", extract="Patria " + T)})), headers=H))
     p = abre(ctx, web); f = lambda t, a: p.evaluate("([t,a])=>sinopsisWiki({titulo:t,autor:a})", [t, a])
     assert f("Patria", "Fernando Aramburu") == "Patria " + T + " (Wikipedia)" and f("Patria", "Otro Autor") == "" and f("Nada", "Fernando Aramburu") == ""
+
+
+def test_ediciones_al_importar(ctx, web, tmp_path):
+    p = abre(ctx, web, [dict(id="b-e1", titulo="Nada", autor="Carmen Laforet", editorial="Destino", anio=2001, sinopsis="", added=1), dict(id="b-e2", titulo="Patria", autor="Fernando Aramburu", isbn="9788490663196", added=2)])
+    f = json_ia(tmp_path / "x.json", dict(titulo="Nada", autor="Laforet, Carmen", editorial="Ediciones Cátedra", anio=2020, paginas=300), dict(titulo="Nada", autor="Carmen Laforet", editorial="Ed. Destino", anio=2001, paginas=275), dict(titulo="Patria", autor="Fernando Aramburu", sinopsis="Dos familias."))
+    importa(p, f, web); assert p.is_visible("text=Otra edición de libros que tienes") and p.is_visible("text=¿Son los mismos que ya tienes?") and p.inner_text("#va") == "Importar 2"
+    p.fill("[data-nota=p0]", "Crítica, con prólogo"); p.locator("select[data-que]").select_option("nueva"); p.fill("[data-nota=p2]", "Bolsillo"); assert p.inner_text("#va") == "Importar 3"; va(p)
+    L = datos(p)["libros"]; n = {x["editorial"]: x for x in L if x["titulo"] == "Nada"}; assert len(L) == 4 and n["Destino"]["paginas"] == 275 and (n["Ediciones Cátedra"]["paginas"], n["Ediciones Cátedra"]["edicion"]) == (300, "Crítica, con prólogo")
+    assert {(x["edicion"], x["sinopsis"]) for x in L if x["titulo"] == "Patria"} == {("", ""), ("Bolsillo", "Dos familias.")}
+    importa(p, f, web); assert p.locator("select[data-que]").count() == 0 and p.is_disabled("#va")
+    p.goto(web); p.click("[data-abre=b-e1]"); assert p.is_visible("text=También tienes") and p.is_visible("text=Ediciones Cátedra, 2020")
+
+
+def test_escanear_otra_edicion_y_duda(ctx, web, tmp_path):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="Gonzalo Hidalgo Bayal", isbn="9780306406157", added=1)]); f = tmp_path / "c.jpg"; ean("9788490662090", 4).save(f)
+    p.evaluate("Lote.serie({files:[]})"); p.set_input_files("#fSerie", str(f)); p.wait_for_selector("text=Esta es otra edición"); p.fill("[data-nota]", "Andanzas"); p.click("#sGuarda"); p.wait_for_function("books.length==2")
+    assert p.evaluate("books.find(b=>b.edicion==='Andanzas').isbn") == "9788490662090"
+    p.evaluate("books.forEach(b=>{b.isbn='';b.anio=null;b.edicion=''})"); p.evaluate("Lote.serie({files:[]})"); p.set_input_files("#fSerie", str(f)); p.wait_for_selector("text=No sé si es la misma edición"); p.click("#sGuarda"); assert p.is_visible("text=Falta elegir")
+    p.select_option("[data-que]", "no"); p.click("#sGuarda"); p.wait_for_selector("text=Nada que añadir"); assert p.evaluate("books.length") == 2
+
+
+def test_eliminar_desde_el_libro_y_sinopsis_sola(ctx, web):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="G. H. Bayal", added=1), dict(id="b-2", titulo="Otro", autor="X", added=2)]); p.evaluate("sinopsisDe=async()=>{await new Promise(r=>setTimeout(r,400));return {sinopsis:'Un hombre calla.',generos:['Novela']}}")
+    p.click("[data-abre=b-1]"); assert p.is_visible("#bSinB"); p.click("[data-pon=leido]"); p.wait_for_selector("text=Un hombre calla."); b = p.evaluate("books.find(b=>b.id==='b-1')"); assert (b["estado"], b["generos"], b["titulo"]) == ("leido", ["Novela"], "Nemo")
+    p.click("#elimina"); p.wait_for_function("books.length==1"); p.click("#tostada button"); p.wait_for_function("books.length==2")
+
+
+def test_estanteria_con_placas_y_ficha(ctx, web):
+    p = abre(ctx, web, [dict(id=f"b-{i}", titulo=f"Libro {i}", autor=a, added=i + 1) for i, a in enumerate(["Ana Ruiz", "Ana Ruiz", "Luis Gil", "Luis Gil", "Luis Gil", ""])])
+    p.click("#vShelf"); assert p.locator(".placa").count() == 0; p.select_option("#sort", "author"); assert p.locator(".placa").all_inner_texts() == ["Ana Ruiz", "Luis Gil", "Sin autor"]
+    p.hover("[data-abre=b-3]"); assert p.is_visible("#globo") and "Luis Gil" in p.inner_text("#globo"); p.mouse.move(2, 2); assert not p.is_visible("#globo")
+    p.tap("[data-abre=b-0]"); assert p.is_visible("text=Toca otra vez") and not p.is_visible("#velo"); p.tap("[data-abre=b-0]"); p.wait_for_selector("#edita"); assert not p.is_visible("#globo")
+    p.set_viewport_size(dict(width=320, height=700)); p.evaluate("guarda([1,2,3,4,5,6,7,8].map(i=>({libro:Datos.normaliza({id:'z'+i,titulo:'Tomo '+i,autor:'Ana Ruiz',paginas:600})}))).then(pinta)"); p.wait_for_selector(".placa.sigue"); a, b = p.locator(".placa").nth(0).bounding_box(), p.locator(".placa.sigue").nth(0).bounding_box(); assert round(b["y"] - a["y"]) == 296
+
+
+def test_sinopsis_sin_red_no_dice_que_no_existe(ctx, web):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="G. H. Bayal", added=1)]); p.evaluate("pideJSON=async()=>{throw Error('red')};0"); p.click("[data-abre=b-1]"); p.wait_for_selector("text=no responden ahora"); assert p.evaluate("localStorage.getItem('biblioteca_buscados')") is None

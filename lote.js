@@ -99,16 +99,17 @@ function casa(l){
 }
 function revisa(l){
   const x=casa(l), falta=L.modo==='portadas'?L.fotos.filter(f=>!x.some(y=>y.f===f)):[], us=[];
-  const ya=new Map();books.forEach(b=>{ya.set(clave(b),b);const i=isbn13(b.isbn);if(i)ya.set(i,b)});
+  const I=Datos.indice(books), H=x.map(y=>I.busca(normaliza(y.r))), D=x.map(()=>({que:'',nota:''})), pregunta=i=>H[i]&&(H[i].rel==='otra'||H[i].rel==='duda');
   hoja(cab('Revisa antes de añadir','Corrige lo que haga falta. Lo demás puedes completarlo luego')+`<div class="hoja-b">
     ${falta.length?`<p class="aviso">La IA no ha contestado a ${falta.length===1?'la foto '+falta[0].n:'las fotos '+falta.map(f=>f.n).join(', ')}. ${falta.length===1?'Se queda':'Se quedan'} en el lote para otro intento.</p>`:''}
-    <ul class="filas lote">${x.map((y,i)=>{const d=ya.get(isbn13(y.r.isbn))||ya.get(clave(normaliza(y.r)));let u='';if(y.f){u=URL.createObjectURL(y.f.blob);us.push(u)}
-      return `<li><input type="checkbox" data-i="${i}" ${d?'':'checked'} aria-label="Añadir ${esc(y.r.titulo||'este libro')}">${u?`<img src="${u}" alt="">`:'<span class="mini"></span>'}<span class="d"><input data-t="${i}" value="${esc(y.r.titulo||y.r.title)}" placeholder="Título" aria-label="Título"><input data-a="${i}" value="${esc(y.r.autor||y.r.author)}" placeholder="Autor" aria-label="Autor">${d?'<small>Ya lo tienes. Si lo marcas, se completa lo que le falte</small>':''}</span></li>`}).join('')}</ul></div>
+    <ul class="filas lote">${x.map((y,i)=>{const d=H[i], duda=d&&d.rel==='duda';let u='';if(y.f){u=URL.createObjectURL(y.f.blob);us.push(u)}
+      return `<li><input type="checkbox" data-i="${i}" ${duda?'hidden':''} ${d&&d.rel!=='otra'?'':'checked'} aria-label="Añadir ${esc(y.r.titulo||'este libro')}">${u?`<img src="${u}" alt="">`:'<span class="mini"></span>'}<span class="d"><input data-t="${i}" value="${esc(y.r.titulo||y.r.title)}" placeholder="Título" aria-label="Título"><input data-a="${i}" value="${esc(y.r.autor||y.r.author)}" placeholder="Autor" aria-label="Autor">${pregunta(i)?`<div data-c="${i}">${Datos.controlEd(esc,{rel:d.rel,k:i,d:D[i],q:d.b})}</div>`:d?'<small>Ya lo tienes. Si lo marcas, se completa lo que le falte</small>':''}</span></li>`}).join('')}</ul></div>
     <div class="hoja-p"><button class="btn" id="lAtras">Volver</button><button class="btn pri fin" id="lMete"></button></div>`,{alCerrar:()=>us.forEach(u=>URL.revokeObjectURL(u)),sucio:()=>true});
   const on=()=>$$('#hoja [data-i]').filter(c=>c.checked).map(c=>+c.dataset.i), pie=()=>{const n=on().length;$('#lMete').textContent=n?`Añadir ${n}`:'Añadir';$('#lMete').disabled=!n};pie();
-  $('#hoja .lote').onchange=pie;$('#lAtras').onclick=()=>envia();
+  $('#hoja .lote').onchange=e=>{const i=e.target.dataset.que;if(i!==undefined){D[i].que=e.target.value;$(`[data-c="${i}"]`).innerHTML=Datos.controlEd(esc,{rel:H[i].rel,k:i,d:D[i],q:H[i].b});$(`#hoja [data-i="${i}"]`).checked=['mismo','nueva'].includes(e.target.value)}pie()};
+  $('#hoja .lote').oninput=e=>{const i=e.target.dataset.nota;if(i!==undefined)D[i].nota=e.target.value};$('#lAtras').onclick=()=>envia();
   $('#lMete').onclick=async()=>{
-    const k=on(), sel=k.map(i=>({...x[i].r,title:'',author:'',titulo:$(`[data-t="${i}"]`).value.trim()||(x[i].f?`Sin título (foto ${x[i].f.n})`:'Sin título '+(i+1)),autor:$(`[data-a="${i}"]`).value.trim(),blob:x[i].f?x[i].f.blob:null}));$('#lMete').disabled=true;
+    const k=on(), sel=k.map(i=>({...x[i].r,title:'',author:'',titulo:$(`[data-t="${i}"]`).value.trim()||(x[i].f?`Sin título (foto ${x[i].f.n})`:'Sin título '+(i+1)),autor:$(`[data-a="${i}"]`).value.trim(),blob:x[i].f?x[i].f.blob:null,...(pregunta(i)?{que:H[i].rel==='otra'?'nueva':D[i].que,con:H[i].b.id,nota:D[i].nota}:{})}));$('#lMete').disabled=true;
     try{const r=await mete(sel);
       const quedan=L.modo==='portadas'?falta:[];if(quedan.length)L.fotos=quedan;else L=null;await guardaL().catch(()=>{});
       cierra(true);pinta();persiste();di([r.nuevos&&plural(r.nuevos,'libro añadido','libros añadidos'),r.comp&&plural(r.comp,'completado','completados'),quedan.length&&plural(quedan.length,'foto pendiente','fotos pendientes')].filter(Boolean).join(', ')||'No había nada nuevo');
@@ -126,13 +127,18 @@ function serie(ini={}){
     <div class="hoja-p"><label class="btn">${ini.files?'Más fotos':pc?'Elegir fotos':'Usar fotos'}<input type="file" id="fSerie" accept="image/*,.heic,.heif" multiple hidden></label>${pc&&!ini.files?'<button class="btn" id="sCam">Usar la cámara</button>':''}<button class="btn pri fin" id="sGuarda" disabled>Guardar</button></div>`,
     {sucio:()=>M.size+resto.length>0,alCerrar:()=>{vivo=false;if(flujo)flujo.getTracks().forEach(t=>t.stop())}});
   const nota=t=>{if(vivo)$('#nCam').textContent=t};
-  const lis=()=>{if(!vivo)return;const l=[...M].reverse();$('#sLista').innerHTML=l.map(([i,x])=>`<li><label>${x.d&&x.d.fotoBlob?`<img src="${x.u=x.u||URL.createObjectURL(x.d.fotoBlob)}" alt="">`:'<span class="mini"></span>'}<span class="d">${esc(x.d&&x.d.titulo||i)}<small>${esc(x.d&&x.d.titulo?x.d.autor:x.fin?'Sin datos. Se guarda con su ISBN para completarlo luego':'Buscando título y autor…')}</small>${x.fin?'':'<div class="prog va"><i></i></div>'}</span></label><button class="btn" data-q="${i}" aria-label="Quitar ${esc(x.d&&x.d.titulo||i)}">Quitar</button></li>`).join('');
+  const relaciona=(i,x)=>{if(!x.d||!x.d.titulo)return null;const h=Datos.indice(books).busca(normaliza({...x.d,isbn:i}));x.h=h;x.dec=x.dec||{que:'',nota:''};return h};
+  let espera=false;
+  const lis=()=>{if(!vivo)return;if($('#sLista').contains(document.activeElement)&&document.activeElement.tagName==='INPUT'){espera=true;return}const l=[...M].reverse();$('#sLista').innerHTML=l.map(([i,x])=>`<li><label>${x.d&&x.d.fotoBlob?`<img src="${x.u=x.u||URL.createObjectURL(x.d.fotoBlob)}" alt="">`:'<span class="mini"></span>'}<span class="d">${esc(x.d&&x.d.titulo||i)}<small>${esc(x.d&&x.d.titulo?x.d.autor:x.fin?'Sin datos. Se guarda con su ISBN para completarlo luego':'Buscando título y autor…')}</small>${x.fin?'':'<div class="prog va"><i></i></div>'}${(h=>h&&(h.rel==='otra'||h.rel==='duda')?Datos.controlEd(esc,{rel:h.rel,k:i,d:x.dec,q:h.b}):h?'<small>Ya lo tienes: se completa lo que le falte</small>':'')(relaciona(i,x))}</span></label><button class="btn" data-q="${i}" aria-label="Quitar ${esc(x.d&&x.d.titulo||i)}">Quitar</button></li>`).join('');
     $('#sLista').querySelectorAll('li').forEach(x=>x.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px');$('#sGuarda').disabled=leyendo||!(M.size+resto.length);$('#sGuarda').textContent=M.size?`Guardar ${M.size}`+(resto.length?' y seguir':''):resto.length?'Seguir con '+plural(resto.length,'portada','portadas'):'Guardar'};
   /* De dos en dos, para no saturar los buscadores */
   const cola=[];let yendo=0;const tira=()=>{while(yendo<2&&cola.length){const i=cola.shift(),x=M.get(i);if(!x)continue;yendo++;consulta(i,d=>{x.d=d;lis()}).then(d=>{x.d=d&&!d.error?d:null}).catch(()=>{}).then(()=>{x.fin=true;x.ok(x.d);yendo--;lis();tira()})}};
   const leido=i=>{const v=$('#visor');if(!v||v.hidden)return;v.classList.remove('bien');void v.offsetWidth;v.classList.add('bien')};
   const pon=i=>{if(M.has(i)){if(ult!==i)nota('Ese ya está en la lista.');ult=i;return}ult=i;const y=buscaIsbn(i);if(y){nota(`Ya lo tienes: «${corto(y.titulo)}».`);return}
     if(navigator.vibrate)navigator.vibrate(60);const x={fin:!navigator.onLine};x.p=new Promise(ok=>x.ok=ok);M.set(i,x);leido();nota('Código leído. Puedes pasar el siguiente.');if(navigator.onLine){cola.push(i);tira()}lis()};
+  $('#sLista').onchange=e=>{const q=e.target.dataset.que;if(q&&M.has(q)){M.get(q).dec.que=e.target.value;lis()}};
+  $('#sLista').oninput=e=>{const q=e.target.dataset.nota;if(q&&M.has(q))M.get(q).dec.nota=e.target.value};
+  $('#sLista').addEventListener('focusout',()=>{if(espera){espera=false;setTimeout(lis,0)}});
   $('#sLista').onclick=e=>{const q=e.target.dataset.q;if(q){M.delete(q);ult='';lis()}};
   const fotos=async fs=>{
     const rotas=[];let sin=0,antes=M.size;leyendo=true;lis();
@@ -143,9 +149,11 @@ function serie(ini={}){
     nota([M.size>antes&&plural(M.size-antes,'código leído','códigos leídos'),fs.length-sin-rotas.length>M.size-antes&&'algunos ya los tenías',sin&&(sin===1?'1 foto sin código: se trata como portada':`${sin} fotos sin código: se tratan como portadas`)].filter(Boolean).join(', ')+'.'+(rotas.length?` No se abre ${rotas.slice(0,8).join(', ')}. ${rotas.some(heic)?HEIC:''}`:''));
   };
   $('#fSerie').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)fotos(fs)};
-  $('#sGuarda').onclick=async()=>{const sitio=$('#sSitio').value.trim(), faltan=[...M.values()].filter(x=>x.fin&&(!x.d||!x.d.autor)).length, enCamino=[...M].filter(([,x])=>!x.fin), otras=resto;$('#sGuarda').disabled=true;if(!M.size)return desde(otras,sitio);
-    const l=[...M].map(([i,{d}])=>({titulo:`Libro ${i}`,idioma:'',...(d?{...d,fotoBlob:undefined}:{}),isbn:i,ubicacion:sitio,blob:d&&d.fotoBlob||null}));
-    try{const r=await mete(l);cierra(true);pinta();persiste();const m=plural(r.nuevos,'libro añadido','libros añadidos')+(enCamino.length?`. Completando datos de ${enCamino.length}…`:'');
+  $('#sGuarda').onclick=async()=>{const sitio=$('#sSitio').value.trim(), faltan=[...M.values()].filter(x=>x.fin&&(!x.d||!x.d.autor)).length, enCamino=[...M].filter(([,x])=>!x.fin), otras=resto;if(!M.size)return desde(otras,sitio);
+    const pend=[...M.values()].filter(x=>x.h&&x.h.rel==='duda'&&!x.dec.que).length;if(pend){nota(`Falta elegir qué hacer con ${plural(pend,'libro que quizá ya tienes','libros que quizá ya tienes')}.`);const s=[...$('#sLista').querySelectorAll('select')].find(y=>!y.value);if(s){s.scrollIntoView({block:'center'});s.focus()}return}
+    $('#sGuarda').disabled=true;
+    const l=[...M].filter(([,x])=>!(x.h&&x.h.rel==='duda'&&x.dec.que==='no')).map(([i,{d,h,dec}])=>({titulo:`Libro ${i}`,idioma:'',...(d?{...d,fotoBlob:undefined}:{}),isbn:i,ubicacion:sitio,...(h?{que:h.rel==='otra'?'nueva':h.rel==='duda'?dec.que:'mismo',con:h.b.id,nota:dec.nota}:{}),blob:d&&d.fotoBlob||null}));
+    try{const r=await mete(l);cierra(true);pinta();persiste();const m=([r.nuevos&&plural(r.nuevos,'libro añadido','libros añadidos'),r.comp&&plural(r.comp,'completado','completados')].filter(Boolean).join(', ')||'Nada que añadir')+(enCamino.length?`. Completando datos de ${enCamino.length}…`:'');
       /* No hay que esperar a los buscadores: lo que falte se rellena cuando llegue */
       if(enCamino.length){let n=0;Promise.all(enCamino.map(async([i,x])=>{const d=await x.p,b=buscaIsbn(i);if(b&&d&&await aplicaDatos(b.id,d).catch(()=>false)){n++;pinta()}})).then(()=>{if($('#velo').hidden)di(n?plural(n,'libro completado','libros completados'):'No hay más datos de esos libros')})}
       if(otras.length){await desde(otras,sitio);di(m+'. Ahora, las portadas.')}else if(faltan)di(`${m}, ${faltan===1?'1 con huecos':faltan+' con huecos'}`,'Completar',()=>fuentes());else di(m)}catch(e){di('No se han podido guardar. Puede que falte espacio.');const g=$('#sGuarda');if(g)g.disabled=false}};
