@@ -566,9 +566,9 @@ def test_sinopsis_de_un_libro_traducido(ctx, web):
 def test_sinopsis_dudosa_se_elige_y_pegada(ctx, web):
     p = abre(ctx, web, [dict(id="b-1", titulo="Nada", autor="Carmen Laforet", added=1)])
     p.evaluate(RED, [["es.wikipedia.org/w/api", dict(query=dict(pages={"1": dict(title="Nada (película)", extract="Nada es una película española del director Edgar Neville, basada en la novela de Carmen Laforet, con la que se llevó al cine la historia de la protagonista."), "2": dict(title="Castilla", extract="Castilla es una región histórica de España, en el centro de la península, de la que se habla en los libros.")}))]])
-    p.click("[data-abre=b-1]"); p.wait_for_selector("text=He encontrado 1 texto"); assert p.evaluate("books[0].sinopsis") == ""
-    p.click("#bSin"); p.wait_for_selector("text=Comprueba que es tu libro"); assert p.locator("#sL li").count() == 1 and "Laforet" in p.get_attribute("#sG", "href"); p.click("[data-usa]"); p.wait_for_selector("text=Sinopsis guardada"); assert p.evaluate("books[0].sinopsis.endsWith('(Wikipedia)')")
-    p.click("#tostada button"); p.wait_for_function("!books[0].sinopsis"); p.evaluate(RED, []); p.click("#bSin"); p.wait_for_selector("text=No está en los catálogos gratuitos"); p.fill("#sT", "Andrea llega a Barcelona <b>"); p.click("#sP"); p.wait_for_selector("text=Andrea llega a Barcelona <b>"); assert p.is_visible("#bSinO")
+    p.click("[data-abre=b-1]"); p.wait_for_selector("text=¿Es la de este libro?"); assert p.evaluate("books[0].sinopsis") == "" and p.is_visible("text=Aún no está guardada")
+    p.click("#bUsa"); p.wait_for_selector("text=Sinopsis guardada"); p.click("#tostada button"); p.wait_for_function("!books[0].sinopsis"); p.click("#bSin"); p.wait_for_selector("text=Búsqueda terminada"); assert p.is_visible("#sH"); assert p.locator("#sL li").count() == 1 and "Laforet" in p.get_attribute("#sG", "href"); p.click("[data-usa]"); p.wait_for_selector("text=Sinopsis guardada"); assert p.evaluate("books[0].sinopsis.endsWith('(Wikipedia)')")
+    p.click("#tostada button"); p.wait_for_function("!books[0].sinopsis"); p.evaluate(RED, []); p.wait_for_selector("text=Buscar más"); assert not p.is_visible("text=¿Es la de este libro?"); p.click("#bSin"); assert p.evaluate("!!buscados()['b-1'] && !dudosas.has('b-1')"); p.wait_for_selector("text=No está en los catálogos gratuitos"); p.fill("#sT", "Andrea llega a Barcelona <b>"); p.click("#sP"); p.wait_for_selector("text=Andrea llega a Barcelona <b>"); assert p.is_visible("#bSinO")
 
 
 def test_solo_pasa_por_espanol_lo_que_lo_es(ctx, web):
@@ -603,3 +603,10 @@ def test_pegar_con_ctrl_v_sobre_los_libros(ctx, web):
 def test_la_guia_no_tiene_enlaces_rotos(ctx, web):
     p = ctx.new_page(); p.goto(web + "guia.html"); assert p.evaluate("[...document.querySelectorAll('a[href^=\"#\"]')].filter(a=>!document.getElementById(a.getAttribute('href').slice(1))).map(a=>a.href)") == []
     p.goto(web + "copia.html?plantilla"); p.click("text=Ver paso a paso"); p.wait_for_selector("#claude h2")
+
+
+def test_elegir_sinopsis_sin_que_se_muevan(ctx, web):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nada", autor="X", sinopsis="Vieja", added=1)]); uno, dos = LARGA, LARGA.replace("Un joven", "Una mujer")
+    p.evaluate("""([a,b])=>{window.N=0;sinopsisPosibles=async(d,llega)=>{N++;llega([{texto:a,de:'Wikipedia',seguro:false,vale:true,peso:4}]);await new Promise(r=>setTimeout(r,4300));llega([{texto:b,de:'Open Library',seguro:true,vale:true,peso:8}]);await new Promise(r=>setTimeout(r,60000));return 0}}""", [uno, dos])
+    p.click("[data-abre=b-1]"); p.click("#bSinO"); p.wait_for_selector("text=Buscando en los catálogos"); assert not p.is_visible("#sH"); p.wait_for_selector("text=Sigo mirando por si hay más"); assert p.is_visible("text=Opción 1")
+    p.wait_for_selector("text=Búsqueda terminada. He encontrado 2", timeout=9000); assert not p.is_visible("#sB") and [x[:9] for x in p.locator("#sL p").all_inner_texts()] == [uno[:9], dos[:9]]; p.click("[data-usa='1']"); p.wait_for_selector("text=Sinopsis guardada"); assert p.evaluate("books[0].sinopsis") == dos

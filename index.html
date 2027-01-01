@@ -68,7 +68,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="recorte.js"></script><script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='7.1';
+const VERSION='7.2';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -339,14 +339,30 @@ async function buscaSinopsis(id){
   const i=isbn13(b.isbn);let d=i?await consulta(i).catch(()=>({error:1})):null, fallo=!!(d&&d.error);
   if(!d||d.error||!d.sinopsis){const x=await sinopsisDe({titulo:Datos.provisional(b.titulo)?(d&&d.titulo)||'':b.titulo,autor:autores(b.autor)||(d&&d.autor)||'',idioma:b.idioma}).catch(()=>null);if(!x||(x.fallo&&!x.sinopsis))fallo=true;if(x)d={...(d&&!d.error?d:{}),sinopsis:x.sinopsis,generos:d&&d.generos&&d.generos.length?d.generos:x.generos}}
   /* A la segunda: otros títulos, otras ediciones, otros idiomas. Solo se pone sola si es segura; las demás se ofrecen */
-  if(!d||d.error||!d.sinopsis){nota('Mirando en más sitios…');const l=[],m=await sinopsisPosibles(datosSin(b,d),x=>l.push(...x));if(m&&!l.length)fallo=true;else if(l.length)fallo=false;const s=mejorSin(l).find(x=>x.seguro);dudosas.set(id,l);if(s)d={...(d&&!d.error?d:{}),sinopsis:s.texto}}
-  if(!fallo)anotaBuscado(id);
+  if(!d||d.error||!d.sinopsis){nota('Mirando en más sitios…');const l=[],m=await hastaSegura(datosSin(b,d),x=>l.push(...x));if(m&&!l.length)fallo=true;else if(l.length)fallo=false;const s=mejorSin(l).find(x=>x.seguro);dudosas.set(id,s?[]:mejorSin(l));if(s)d={...(d&&!d.error?d:{}),sinopsis:s.texto}}
+  if(!fallo&&!(dudosas.get(id)||[]).length)anotaBuscado(id);
   const cambio=d&&!d.error&&await aplicaDatos(id,d).catch(()=>false);if(cambio)pinta();
   if(!aqui())return;const a=document.activeElement;
   if(cambio&&!(a&&a.tagName==='INPUT')&&!($('#aquien')&&$('#aquien').value)){const y=$('#velo').scrollTop;ver(id);$('#velo').scrollTop=y}
   if(!aqui())return;barra($('#bSinB'),false);if($('#bSin'))$('#bSin').disabled=false;
-  nota(fallo?'Los buscadores no responden ahora. Prueba luego.':(dudosas.get(id)||[]).length?`He encontrado ${plural(dudosas.get(id).length,'texto que puede ser el suyo','textos que pueden ser el suyo')}. Míralo en «Buscar más».`:P.google?'No la he encontrado en ningún catálogo.':'No está en los catálogos gratuitos. Con una clave de Google Books salen más (⋯ > Datos de los libros).');
+  if(ofreceSinopsis(id))return;
+  nota(fallo?'Los buscadores no responden ahora. Prueba luego.':P.google?'No la he encontrado en ningún catálogo.':'No está en los catálogos gratuitos. Con una clave de Google Books salen más (⋯ > Datos de los libros).');
 }
+/* Una sinopsis que no es segura se enseña en el propio libro, con la pregunta: no se guarda sola */
+function ofreceSinopsis(id){
+  const l=dudosas.get(id)||[],c=$('#cSin');if(viendo!==id||!c||!l.length)return false;const x=l[0];
+  c.innerHTML=`<div class="elige"><b>¿Es la de este libro?</b><p class="corto">${esc(x.texto)}</p><small>${esc(x.de)}. Aún no está guardada.</small><div class="linea"><button class="btn pri" id="bUsa">Sí, usar esta</button><button class="btn" id="bSin">${l.length>1?`Ver las ${l.length} encontradas`:'No, buscar otra'}</button></div></div>`;
+  $('#bUsa').onclick=()=>ponSinopsis(id,x.texto);$('#bSin').onclick=()=>{anotaBuscado(id);if(l.length===1)dudosas.delete(id);eligeSinopsis(id)};$('#cSin .corto').onclick=e=>e.target.classList.remove('corto');return true;
+}
+async function ponSinopsis(id,t){
+  let an;try{await modifica(id,a=>{an=a.sinopsis;return {libro:{...a,sinopsis:t}}})}catch(e){return di('No se ha podido guardar.')}
+  ver(id);pinta();di('Sinopsis guardada','Deshacer',async()=>{await modifica(id,a=>({libro:{...a,sinopsis:an}}));pinta();if(viendo===id)ver(id)});
+}
+/* No hace falta esperar a todos los catálogos: con una segura bastan un par de segundos más, y nunca más de 15 */
+function hastaSegura(datos,llega,mas=2000,tope=15000){return new Promise(ok=>{
+  let fin=false,t2;const acaba=m=>{if(fin)return;fin=true;clearTimeout(t1);clearTimeout(t2);ok(m)},t1=setTimeout(()=>acaba(0),tope);
+  sinopsisPosibles(datos,x=>{if(fin)return;llega(x);if(!t2&&x.some(y=>y.seguro))t2=setTimeout(()=>acaba(0),mas)}).then(acaba,()=>acaba(1));
+})}
 /* ---------- segunda búsqueda de sinopsis ---------- */
 const dudosas=new Map(), IDW={ingles:'en',frances:'fr',portugues:'pt',italiano:'it',aleman:'de',catalan:'ca',gallego:'gl',euskera:'eu'};
 const datosSin=(b,d)=>({titulo:Datos.provisional(b.titulo)?(d&&d.titulo)||'':b.titulo,autor:autores(b.autor)||(d&&d.autor)||'',idioma:b.idioma||'Español'});
@@ -387,23 +403,30 @@ async function sinopsisPosibles({titulo,autor,idioma},llega){
 function eligeSinopsis(id){
   const b=books.find(x=>x.id===id);if(!b)return;let vivo=true,turno=0,l=[...(dudosas.get(id)||[])];const d=datosSin(b);
   hoja(cab('Buscar sinopsis','')+`<div class="hoja-b"><form id="sF" class="dos" autocomplete="off">${campo('st','Título',d.titulo)}${campo('sa','Autor',d.autor)}<button class="btn" style="grid-column:1/-1">Buscar otra vez</button></form>
-    <p class="nota" id="sN" role="status"></p>${BARRA('sB')}<ul class="textos" id="sL"></ul>
+    <h3 class="sub" id="sH" hidden>Elige una</h3><p class="nota" id="sN" role="status" style="margin-top:0"></p>${BARRA('sB')}<ul class="textos" id="sL"></ul>
     <div class="bloque campo" style="margin-top:20px"><p>¿No está? Tráela tú</p><p class="nota" style="margin:0 0 10px">Búscala en Google, en la web de la editorial o de una librería. Cópiala y pégala aquí.</p><div class="linea" style="margin-bottom:10px"><a class="btn" id="sG" target="_blank" rel="noopener noreferrer">Buscar en Google</a>${b.sinopsis?'':`<a class="btn" href="copia.html?completar=${esc(id)}">Pedírsela a tu IA</a>`}</div>
     <textarea id="sT" aria-label="Sinopsis copiada" placeholder="Pega aquí la sinopsis"></textarea></div>
   </div><div class="hoja-p"><button class="btn" id="sV">Volver al libro</button><button class="btn pri fin" id="sP" disabled>Guardar la pegada</button></div>`,{alCerrar:()=>{vivo=false},sucio:()=>!!$('#sT').value.trim()});
-  const nota=t=>{if(vivo)$('#sN').textContent=t}, pon=async t=>{let an;try{await modifica(id,a=>{an=a.sinopsis;return {libro:{...a,sinopsis:t}}})}catch(e){return di('No se ha podido guardar.')}ver(id);pinta();di('Sinopsis guardada','Deshacer',async()=>{await modifica(id,a=>({libro:{...a,sinopsis:an}}));pinta();if(viendo===id)ver(id)})};
-  /* Habiendo una segura, las de otros idiomas sobran */
-  const pinta1=()=>{if(!vivo)return;l=mejorSin(l);if(l.some(x=>x.seguro))l=l.filter(x=>x.vale);l=l.slice(0,10);$('#sL').innerHTML=l.map((x,i)=>`<li><p class="${x.texto.length>300?'corto':''}">${esc(x.texto)}</p><div class="linea"><button class="btn" data-usa="${i}">Usar esta</button>${x.texto.length>300?`<button class="enl" data-mas="${i}">Leer entera</button>`:''}<small>${esc(x.de)}</small></div></li>`).join('')};
+  const nota=t=>{if(vivo)$('#sN').innerHTML=t}, pon=t=>ponSinopsis(id,t);let v=[];
+  /* Lo que ya se ve no se mueve: lo que llega después va debajo, para no tocar una por otra */
+  const pinta1=()=>{
+    if(!vivo)return;const hay=new Set(v.map(x=>llano(x.texto).slice(0,90)));let n=mejorSin(l).filter(x=>!hay.has(llano(x.texto).slice(0,90)));if([...v,...n].some(x=>x.seguro))n=n.filter(x=>x.vale);
+    const de=v.length;v=[...v,...n].slice(0,10);if(!de)$('#sL').innerHTML='';
+    $('#sL').insertAdjacentHTML('beforeend',v.slice(de).map((x,k)=>{const i=de+k,largo=x.texto.length>300;return `<li class="elige">${x.seguro&&i===0?'<b>La que mejor encaja</b>':`<b>Opción ${i+1}</b>`}<p class="${largo?'corto':''}">${esc(x.texto)}</p><div class="linea"><button class="btn ${i===0?'pri':''}" data-usa="${i}">Usar esta</button>${largo?`<button class="enl" data-mas="${i}">Leer entera</button>`:''}<small>${esc(x.de)}</small></div></li>`}).join(''));
+    $('#sH').hidden=!v.length;
+  };
+  const ELIGE=()=>v.length===1?'He encontrado una. Si es la de tu libro, pulsa <b>Usar esta</b> para guardarla.':`He encontrado ${v.length}. Pulsa <b>Usar esta</b> en la de tu libro para guardarla.`;
   const busca1=async()=>{
     const yo=++turno,titulo=$('#f_st').value.trim(),autor=$('#f_sa').value.trim();$('#sG').href='https://www.google.com/search?q='+encodeURIComponent([titulo&&`"${titulo}"`,autor,'sinopsis libro'].filter(Boolean).join(' '));
-    if(!titulo)return nota('Escribe el título.');if(!navigator.onLine)return nota('Hace falta conexión para buscar.');
-    nota('Buscando en Open Library, Wikipedia e Inventaire…');barra($('#sB'));const r=[],mal=await sinopsisPosibles({titulo,autor,idioma:b.idioma||'Español'},x=>{r.push(...x);if(yo===turno&&vivo){l=[...r];pinta1()}});
-    if(!vivo||yo!==turno)return;l=r;pinta1();barra($('#sB'),false);nota(l.length?'Comprueba que es tu libro antes de usarla.':mal?'Algún catálogo no responde. Prueba luego, o tráela tú.':'No está en los catálogos gratuitos. Pasa mucho con las novelas españolas recientes.');
+    if(!titulo)return nota('Escribe el título.');if(!navigator.onLine)return nota(v.length?ELIGE():'Hace falta conexión para buscar.');
+    nota('Buscando en los catálogos…');barra($('#sB'));const aqui=()=>vivo&&yo===turno, muestra=()=>{if(aqui()&&l.length){pinta1();nota(ELIGE()+' Sigo mirando por si hay más.')}};let t0=setTimeout(muestra,3500);if(v.length)nota(ELIGE()+' Sigo mirando por si hay más.');
+    const mal=await hastaSegura({titulo,autor,idioma:b.idioma||'Español'},x=>{if(!aqui())return;l.push(...x);if(v.length||x.some(y=>y.seguro))muestra()});
+    clearTimeout(t0);if(!aqui())return;pinta1();barra($('#sB'),false);nota(v.length?'Búsqueda terminada. '+ELIGE():mal?'Algún catálogo no responde. Prueba luego, o tráela tú.':'No está en los catálogos gratuitos. Pasa mucho con las novelas españolas recientes. Puedes traerla tú, aquí abajo.');
   };
-  $('#sF').onsubmit=e=>{e.preventDefault();l=[];pinta1();busca1()};$('#sV').onclick=()=>{if(!$('#sT').value.trim()||confirm('Has pegado un texto sin guardar. ¿Volver y perderlo?'))ver(id)};
+  $('#sF').onsubmit=e=>{e.preventDefault();l=[];v=[];$('#sL').innerHTML='';$('#sH').hidden=true;busca1()};$('#sV').onclick=()=>{if(!$('#sT').value.trim()||confirm('Has pegado un texto sin guardar. ¿Volver y perderlo?'))ver(id)};
   $('#sT').oninput=e=>{$('#sP').disabled=!e.target.value.trim()};$('#sP').onclick=()=>pon($('#sT').value.trim().slice(0,4000));
-  $('#sL').onclick=e=>{const x=e.target.dataset;if(x.usa!==undefined)pon(l[+x.usa].texto);else if(x.mas!==undefined){const c=e.target.closest('li').firstElementChild.classList.toggle('corto');e.target.textContent=c?'Leer entera':'Leer menos'}};
-  pinta1();busca1();
+  $('#sL').onclick=e=>{const x=e.target.dataset;if(x.usa!==undefined)pon(v[+x.usa].texto);else if(x.mas!==undefined){const c=e.target.closest('li').querySelector('p').classList.toggle('corto');e.target.textContent=c?'Leer entera':'Leer menos'}};
+  if(l.length)pinta1();busca1();
 }
 /* fotoEl es la fecha de la portada: sin ella, al juntar dispositivos no se sabría que solo ha cambiado la foto */
 async function cambiaFoto(id,file,lista){
@@ -471,7 +494,7 @@ function ver(id){
     ${b.estado==='deseo'?'<div class="bloque quiero"><p>Está en tu lista «Lo quiero»</p><button class="btn pri" id="bTengo">Ya lo tengo</button></div>':`<div class="bloque"><div class="seg">${ORDEN.map(k=>`<button data-pon="${k}" aria-pressed="${b.estado===k}">${ESTADOS[k]}</button>`).join('')}</div>${b.estado==='leido'?`<label class="fleido">Leído el <input type="date" id="fLeido" value="${esc(b.leidoEl)}" max="${hoyISO()}"></label>`:''}</div>`}
     ${b.serie?`<div class="bloque"><p>Serie</p><p class="tx">${esc(b.serie)}${b.tomo?`, número ${b.tomo}`:''}${textoFaltan(b.serie)?`. Te ${textoFaltan(b.serie)}`:''}</p>${hermanos.length?`<div class="tomos">${hermanos.map(x=>`<button class="chip" data-abre="${esc(x.id)}">${x.tomo?x.tomo+'. ':''}${esc(x.titulo)}${x.estado==='deseo'?' (lo quiero)':''}</button>`).join('')}</div>`:''}</div>`:''}
     <div class="bloque"><p>Tu valoración</p><div class="estrellas">${[1,2,3,4,5].map(n=>`<button data-estrella="${n}" aria-label="${n} de 5" aria-pressed="${b.valoracion===n}">${n<=b.valoracion?'★':'☆'}</button>`).join('')}</div></div>
-    ${b.sinopsis?`<div class="bloque"><p>Sinopsis</p><div class="sinopsis" style="margin-bottom:0">${esc(b.sinopsis)}</div><button class="enl" id="bSinO" style="padding:0">Buscar otra</button></div>`:`<div class="bloque"><p>Sinopsis</p><p class="nota" id="nSin" role="status" style="margin-top:0">${buscados()[b.id]?'No apareció al buscarla.':'Todavía no la tiene.'}</p>${BARRA('bSinB')}<div class="linea"><button class="btn" id="bSin">Buscar más</button><a class="btn" href="copia.html?completar=${esc(b.id)}">Pedírsela a tu IA</a></div></div>`}
+    ${b.sinopsis?`<div class="bloque"><p>Sinopsis</p><div class="sinopsis" style="margin-bottom:0">${esc(b.sinopsis)}</div><button class="enl" id="bSinO" style="padding:0">Buscar otra</button></div>`:`<div class="bloque"><p>Sinopsis</p><div id="cSin"><p class="nota" id="nSin" role="status" style="margin-top:0">${buscados()[b.id]?'No apareció al buscarla.':'Todavía no la tiene.'}</p>${BARRA('bSinB')}<div class="linea"><button class="btn" id="bSin">Buscar más</button><a class="btn" href="copia.html?completar=${esc(b.id)}">Pedírsela a tu IA</a></div></div></div>`}
     ${otras.length?`<div class="bloque"><p>También tienes</p><ul class="filas">${otras.map(x=>`<li><label><span class="d">${esc(x.titulo)}<small>${esc([x.estado==='deseo'&&'Lo quiero',Datos.describeEd(x)||'Sin datos de la edición'].filter(Boolean).join(', '))}</small></span><button class="btn" data-abre="${esc(x.id)}">Ver</button></label></li>`).join('')}</ul></div>`:''}
     ${b.notas?`<div class="bloque"><p>Tus notas</p><div class="sinopsis">${esc(b.notas)}</div></div>`:''}
     ${d.length?`<dl>${d.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:''}
@@ -484,7 +507,7 @@ function ver(id){
   if($('#bTengo'))$('#bTengo').onclick=()=>cambia(a=>conEstado(a,'porleer'));if($('#fLeido'))$('#fLeido').onchange=e=>cambia({leidoEl:e.target.value});
   $$('[data-estrella]').forEach(x=>x.onclick=()=>{const n=+x.dataset.estrella;cambia({valoracion:n===b.valoracion?0:n})});
   $('#edita').onclick=()=>edita(b);$('#elimina').onclick=()=>elimina(b);
-  if(!b.sinopsis){$('#bSin').onclick=()=>eligeSinopsis(id);const t=buscados()[id];if(navigator.onLine&&(isbn13(b.isbn)||b.autor)&&!(t&&Date.now()-t<30*DIA))buscaSinopsis(id)}
+  if(!b.sinopsis){$('#bSin').onclick=()=>eligeSinopsis(id);const t=buscados()[id];if(!ofreceSinopsis(id)&&navigator.onLine&&(isbn13(b.isbn)||b.autor)&&!(t&&Date.now()-t<30*DIA))buscaSinopsis(id)}
   if($('#bSinO'))$('#bSinO').onclick=()=>eligeSinopsis(id);
   const s=$('#bSuelta');if(s)s.onclick=()=>cambia({digital:null});
   if($('#bAmp'))$('#bAmp').onclick=()=>Vistas.amplia($('#bAmp'),b.titulo);$('#bPor').onclick=()=>buscaPortada(id);
@@ -751,7 +774,7 @@ function fuentes(){
     for(const [i,b0] of l.entries()){if(!vivo)break;$('#kCN').textContent=`${i+1} de ${l.length}: ${corto(b0.titulo)}`;
       barra($('#bC'),i/l.length);
       let d=await consulta(isbn13(b0.isbn)).catch(()=>null);if(d&&d.error){mal++;continue}
-      if(!b0.sinopsis&&!(d&&d.sinopsis)){const z=[];await sinopsisPosibles(datosSin(b0,d),x=>z.push(...x)).catch(()=>0);const s=mejorSin(z).find(x=>x.seguro);if(s)d={...(d||{}),sinopsis:s.texto};if(!vivo)break}
+      if(!b0.sinopsis&&!(d&&d.sinopsis)){const z=[];await hastaSegura(datosSin(b0,d),x=>z.push(...x));const s=mejorSin(z).find(x=>x.seguro);if(s)d={...(d||{}),sinopsis:s.texto};if(!vivo)break}
       if(!d)continue;
       try{if(await aplicaDatos(b0.id,d))si++}catch(e){break}
     }
