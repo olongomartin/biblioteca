@@ -12,6 +12,8 @@ const cuando=t=>new Date(t).toLocaleString('es',{day:'numeric',month:'long',year
 const I=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const ICO={varita:I('M5 19L15 9M13 7l4 4M18 3v4M16 5h4M7 4v3M5.5 5.5h3'),pega:I('M9 4h6v3H9zM9 5H6v15h12V5h-3M9 12h6M9 16h4'),mas:I('M12 4v16M4 12h16'),hoja:I('M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6'),sal:I('M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6'),elige:I('M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9'),tabla:I('M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14'),entra:I('M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14'),ok:I('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.5l2.8 2.8L16 9.5')};
 const pon=h=>{C.innerHTML=h;C.focus({preventScroll:true});scrollTo(0,0)};
+/* Lo que llega tarde, con la pantalla ya cambiada, se pierde sin fallar */
+const sitio=s=>$(s)||{};
 const mal=t=>{const p=$('#mal');if(p){p.textContent=t;p.hidden=!t;if(t)p.scrollIntoView({block:'nearest'})}};
 const MAL='<p class="aviso mal" id="mal" role="alert" hidden></p>';
 async function relee(){libros=(await todos(P,'libros')).map(normaliza);docs=await todos(V,'meta')}
@@ -151,8 +153,8 @@ function plantilla(modo='archivo'){
   <div class="pie-f"><button class="btn" id="atras">Volver</button></div>`);
   $('#atras').onclick=()=>inicio();$('#pPega').onclick=pega;
   C.querySelectorAll('[data-modo]').forEach(b=>b.onclick=()=>plantilla(b.dataset.modo));
-  $('#pBaja').onclick=async()=>{if(await entrega(`plantilla-biblioteca-${hoy()}.json`,new Blob([JSON.stringify(creaPlantilla(modo),null,1)],{type:'application/json'})))$('#pNota').textContent='Sube el archivo a un chat nuevo y escribe: «Sigue las instrucciones del archivo».'};
-  $('#pCopia').onclick=async()=>{const ok=await alPortapapeles(AVISO+'\n\n'+JSON.stringify(creaPlantilla(modo),null,1));$('#pNota').textContent=ok?'Copiado. Pégalo en un chat nuevo de tu IA y envíalo.':'Este navegador no deja copiar. Descárgalo como archivo.'};
+  $('#pBaja').onclick=async()=>{if(await entrega(`plantilla-biblioteca-${hoy()}.json`,new Blob([JSON.stringify(creaPlantilla(modo),null,1)],{type:'application/json'})))sitio('#pNota').textContent='Sube el archivo a un chat nuevo y escribe: «Sigue las instrucciones del archivo».'};
+  $('#pCopia').onclick=async()=>{const ok=await alPortapapeles(AVISO+'\n\n'+JSON.stringify(creaPlantilla(modo),null,1));sitio('#pNota').textContent=ok?'Copiado. Pégalo en un chat nuevo de tu IA y envíalo.':'Este navegador no deja copiar. Descárgalo como archivo.'};
   $('#abre').onchange=e=>{const f=[...e.target.files];e.target.value='';abreCopias(f)};
 }
 /* Completar sin fotos: la IA recibe lo que se sabe de cada libro y devuelve lo que falta */
@@ -173,7 +175,7 @@ function completar(n=0,solo){
   <h3>2. Trae su respuesta</h3><p>Repasa lo que te dé: una IA puede equivocarse, sobre todo si solo tiene el ISBN.</p><button class="btn" id="pPega">Pegar texto</button>
   <div class="pie-f"><button class="btn" id="atras">Volver</button></div>`);
   if($('#tan'))$('#tan').onchange=e=>completar(+e.target.value);$('#atras').onclick=()=>inicio();$('#pPega').onclick=pega;
-  $('#pCopia').onclick=async()=>{const ok=await alPortapapeles('Lee esto entero y síguelo:\n\n'+JSON.stringify(creaCompletar(s),null,1));$('#pNota').textContent=ok?'Copiado. Pégalo en tu IA y envíalo.':'Este navegador no deja copiar.'};
+  $('#pCopia').onclick=async()=>{const ok=await alPortapapeles('Lee esto entero y síguelo:\n\n'+JSON.stringify(creaCompletar(s),null,1));sitio('#pNota').textContent=ok?'Copiado. Pégalo en tu IA y envíalo.':'Este navegador no deja copiar.'};
 }
 /* Pegar la respuesta de la IA: entera, a trozos o con texto alrededor */
 function pega(){
@@ -181,9 +183,9 @@ function pega(){
   <div class="campo"><textarea id="tx" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Respuesta de la IA" style="min-height:15rem"></textarea></div>
   ${navigator.clipboard&&navigator.clipboard.readText?'<button class="btn" id="tPega">Pegar lo copiado</button>':''}<p class="nota" id="tNota" role="status"></p>
   <div class="pie-f"><button class="btn" id="atras">Volver</button><button class="btn pri fin" id="tVa">Revisar libros</button></div>`);
-  const x=$('#tx'), cuenta=()=>{const l=x.value.trim()?Datos.leeJSON(x.value):null;$('#tNota').textContent=l?plural(l.length,'libro encontrado','libros encontrados')+(l.cortado?'. La respuesta está cortada: el último no ha llegado entero.':'.'):x.value.trim()?'Aún no veo ningún libro en ese texto.':''};
+  const x=$('#tx'), cuenta=()=>{const l=x.value.trim()?Datos.leeJSON(x.value):null;sitio('#tNota').textContent=l?plural(l.length,'libro encontrado','libros encontrados')+(l.cortado?'. La respuesta está cortada: el último no ha llegado entero.':'.'):x.value.trim()?'Aún no veo ningún libro en ese texto.':''};
   let t;x.oninput=()=>{mal('');clearTimeout(t);t=setTimeout(cuenta,200)};
-  const b=$('#tPega');if(b)b.onclick=async()=>{try{const s=await navigator.clipboard.readText();x.value=(x.value.trim()?x.value.trim()+'\n\n':'')+s;cuenta()}catch(e){x.focus();$('#tNota').textContent='No se ha podido leer lo copiado. Mantén pulsado en el recuadro y elige Pegar.'}};
+  const b=$('#tPega');if(b)b.onclick=async()=>{try{const s=await navigator.clipboard.readText();x.value=(x.value.trim()?x.value.trim()+'\n\n':'')+s;cuenta()}catch(e){x.focus();sitio('#tNota').textContent='No se ha podido leer lo copiado. Mantén pulsado en el recuadro y elige Pegar.'}};
   $('#atras').onclick=()=>inicio();
   $('#tVa').onclick=()=>{const s=x.value;if(!s.trim())return mal('Pega antes la respuesta.');if(!Datos.leeJSON(s))return mal(Datos.esPlantilla(s)?'Eso es la plantilla, no los libros. Pégala en tu IA y trae aquí lo que te responda.':'No encuentro libros en ese texto. Copia la respuesta entera, con el bloque que empieza por { o [.');abreCopias([new File([s],'texto pegado.json',{type:'application/json'})],s)};
 }
@@ -346,6 +348,7 @@ addEventListener('paste',e=>{if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||!e.
   if(q.has('abrir')){const f=await Datos.recoge('copia').catch(()=>[]);if(f.length){inicio();return abreCopias(f)}}
   if(q.has('plantilla'))return plantilla(matchMedia('(pointer:coarse)').matches?'texto':'archivo');if(q.has('pegar'))return pega();if(q.has('completar')){const u=q.get('completar');return completar(0,libros.some(b=>b.id===u&&Datos.leFalta(b).length)?u:undefined)}
   if(q.get('papel')==='varios'){let l=[];try{l=JSON.parse(sessionStorage.getItem('biblioteca_elegidos'))||[]}catch(e){}const s=new Set(l.filter(i=>libros.some(b=>b.id===i)));if(s.size)return prepara(s,new Set(),false)}
+  if(q.get('digital')==='varios'){let l=[];try{l=JSON.parse(sessionStorage.getItem('biblioteca_elegidos'))||[]}catch(e){}const s=new Set(l.filter(i=>docs.some(f=>f.id===i)));if(s.size)return prepara(new Set(),s,false)}
   if(q.get('papel')&&libros.some(b=>b.id===q.get('papel')))return elige('p:'+q.get('papel'));
   inicio();if(h==='#importar')$('#importar').scrollIntoView();
 })();

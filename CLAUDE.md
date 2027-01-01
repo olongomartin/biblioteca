@@ -19,8 +19,8 @@
 - **«Lo quiero»** es el estado `deseo`: no cuenta como libro propio, no sale en «Todos» (sí al buscar) ni en `ya_tengo`. Al escanearlo o añadirlo como propio, `mete()` lo pasa a los libros.
 - **Lecturas:** el estado se cambia con `conEstado()`, que apunta `leidoEl`. Al cambiar varios a la vez no se pone fecha, porque no se sabe.
 - **Series:** `serie` y `tomo`; `Datos.faltan()` da los números que faltan. No confundir con `coleccion`, que es de la editorial.
-- **Varios a la vez:** `sel` en `index.html`; se guarda con `modificaVarios()`.
-- **Buscar portada** (`portadasDe()`): ediciones de Open Library, la del ISBN y Google con clave. Si la web deja, se guarda la imagen; si no, el enlace. Google Imágenes solo se abre aparte: no se lee.
+- **Varios a la vez:** en papel, `sel` en `index.html`; se guarda con `modificaVarios()`. En digital, `picked` en `app.js`. Los dos exportan por `biblioteca_elegidos`.
+- **Buscar portada** (`portadas.js`, común a papel y digital): ediciones de Open Library, la del ISBN y Google con clave. Si la web deja, se guarda la imagen; si no, el enlace. Google Imágenes solo se abre aparte: no se lee.
 - **Sinopsis, segunda búsqueda** (`sinopsisPosibles()`): obras y ediciones de Open Library (también por el título traducido), Wikipedia en español y en el idioma del libro, Inventaire y Google con clave. Solo se pone sola si es `seguro` (título, autor e idioma); las demás se preguntan en el propio libro (`ofreceSinopsis()`) o se eligen en `eligeSinopsis()`, donde también se puede pegar. `hastaSegura()` corta la búsqueda: 2 s después de una segura, 15 s como mucho. Lo que ya se ve en la lista no se reordena.
 - **Vistas iguales en papel y digital:** lo común (tramos, estantería, ficha al señalar) está en `vistas.js`, y los estilos en `estilo.css`, que `digital/` también carga, antes que `style.css` y `union.css`. Un cambio de aspecto se hace ahí, no dos veces.
 - **Recorte:** `recorte.js`, común a papel y digital. Propone las esquinas solo si el fondo es liso.

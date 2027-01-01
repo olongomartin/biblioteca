@@ -23,3 +23,6 @@ html[data-letra]{font-size:16px}
 @media(hover:hover){.sigue:hover{background:var(--ficha)}}
 :is(dialog,.rsheet) .top>.rbtn:last-child .ic{width:34px;height:34px}.bar [data-r=close] .ic{width:28px;height:28px}
 #shelf>.cats{margin-inline:-18px;padding-inline:18px}.mia{margin-top:-16px}.estados button,.seg button{border-radius:0}
+/* Buscar portada y varios a la vez: mismas piezas que en papel */
+#pZ .dos .btn,#pZ .linea .btn{display:inline-flex;align-items:center;justify-content:center}#pZ .tapas button{min-height:0;border-radius:4px}.varios{display:block}.varios .campo input{font-size:16px}
+#selB button:not(.enl){border-radius:9px}#selB .peligro{color:var(--red)}body.sel #shelf{padding-bottom:190px}body.sel #toast{bottom:calc(140px + var(--foot))}

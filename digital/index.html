@@ -7,6 +7,7 @@
 <main id="shelf"></main>
 <input id="pick" type="file" multiple hidden><input id="tapa" type="file" accept="image/*" hidden>
 <div id="reader" role="region" aria-label="Lector" hidden></div>
+<div class="sel-b" id="selB" role="region" aria-label="Documentos seleccionados" hidden><div class="ancho"><b id="selN" role="status"></b><button class="enl" data-a="todos" id="selT">Todos</button><button class="enl" data-a="elegir">Terminar</button><span class="acc"><button class="main" data-a="cambiar">Cambiar datos</button><button data-a="sacar">Exportar</button><button class="peligro" data-a="quitar">Quitar</button></span></div></div>
 <dialog id="menu" aria-label="Opciones del documento"></dialog>
 <dialog id="out" aria-label="Exportar"></dialog>
 <dialog id="settings" aria-label="Ajustes"></dialog>
@@ -14,5 +15,5 @@
 <div id="busy" role="status" hidden></div>
 <div id="toast" role="status" hidden></div>
 <div id="drop" aria-hidden="true" hidden><b>Suelta aquí los ficheros</b></div>
-<script defer src="../recorte.js"></script><script defer src="read.js"></script><script defer src="ocr.js"></script><script defer src="library.js"></script><script defer src="backup.js"></script><script defer src="free.js"></script><script defer src="phone.js"></script><script defer src="app.js"></script>
+<script defer src="../recorte.js"></script><script defer src="../portadas.js"></script><script defer src="read.js"></script><script defer src="ocr.js"></script><script defer src="library.js"></script><script defer src="backup.js"></script><script defer src="free.js"></script><script defer src="phone.js"></script><script defer src="app.js"></script>
 </body></html>

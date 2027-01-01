@@ -65,10 +65,10 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <div class="globo" id="globo" aria-hidden="true" hidden></div>
 <div class="tostada" id="tostada" role="status" hidden></div>
 
-<script defer src="recorte.js"></script><script defer src="lote.js"></script>
+<script defer src="recorte.js"></script><script defer src="portadas.js"></script><script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='7.2';
+const VERSION='7.3';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -328,8 +328,8 @@ document.addEventListener('keydown',e=>{
 /* ============ ver un libro ============ */
 const fecha=s=>s?new Date(s+'T12:00').toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'}):'';
 /* ---------- sinopsis: se busca sola la primera vez que se abre un libro que no la tiene ---------- */
-const buscados=()=>{try{return JSON.parse(localStorage.getItem('biblioteca_buscados2'))||{}}catch(e){return {}}};
-function anotaBuscado(id){const l=Object.entries({...buscados(),[id]:Date.now()}).sort((a,b)=>b[1]-a[1]).slice(0,3000);try{localStorage.removeItem('biblioteca_buscados');localStorage.setItem('biblioteca_buscados2',JSON.stringify(Object.fromEntries(l)))}catch(e){}}
+const buscados=()=>{try{return JSON.parse(localStorage.getItem('biblioteca_buscados3'))||{}}catch(e){return {}}};
+function anotaBuscado(id){const l=Object.entries({...buscados(),[id]:Date.now()}).sort((a,b)=>b[1]-a[1]).slice(0,3000);try{for(const k of['','2'])localStorage.removeItem('biblioteca_buscados'+k);localStorage.setItem('biblioteca_buscados3',JSON.stringify(Object.fromEntries(l)))}catch(e){}}
 let viendo=null;
 async function buscaSinopsis(id){
   const b=books.find(x=>x.id===id);if(!b)return;
@@ -436,56 +436,17 @@ async function cambiaFoto(id,file,lista){
   try{await modifica(id,async a=>{an=a;vieja=a.foto?await fotoDe(id):null;return {libro:{...a,foto:true,portada:'',fotoEl:Date.now()},foto:f}})}catch(e){return di('No se ha podido guardar la foto. Puede que falte espacio.')}
   repinta();di('Portada cambiada','Deshacer',async()=>{await modifica(id,a=>({libro:{...a,foto:!!vieja,portada:an.portada,fotoEl:Date.now()},foto:vieja||null}));repinta()});
 }
-/* ---------- buscar la portada en los catálogos ---------- */
-const OLC=(c,t)=>`https://covers.openlibrary.org/b/id/${c}-${t}.jpg`;
-/* Da las portadas que haya: {mini, url, nota, peso}. Primero la de ese ISBN, luego las ediciones en español */
-async function portadasDe({titulo,autor,isbn,editorial},llega){
-  const i=isbn13(isbn),visto=new Set();let mal=0;const pon=x=>{const l=x.filter(y=>/^https:/.test(y.url)&&!visto.has(y.url));l.forEach(y=>visto.add(y.url));if(l.length)llega(l)};
-  const q=encodeURIComponent, tit=titulo.split(':')[0].trim(), aut=autores(autor).split(',')[0].trim();
-  const ol=async()=>{
-    if(!tit)return;const j=await pideJSON(`https://openlibrary.org/search.json?limit=8&fields=key,title,author_name,cover_i,editions,editions.title&title=${q(tit)}${aut?'&author='+q(aut):''}`);
-    const ob=(j.docs||[]).filter(x=>[x.title,...((x.editions||{}).docs||[]).map(e=>e.title)].some(n=>Datos.parecido({titulo:n||'',autor:(x.author_name||[]).join(' ')},{titulo:tit,autor:aut}))).slice(0,3);
-    await Promise.all(ob.map(async o=>{
-      const e=/^\/works\/OL\w+$/.test(o.key)?((await pideJSON('https://openlibrary.org'+o.key+'/editions.json?limit=100').catch(()=>{mal++;return {}})).entries||[]):[];
-      pon([...e.flatMap(x=>{const c=(x.covers||[]).find(n=>n>0);if(!c)return [];const su=i&&[...(x.isbn_13||[]),...(x.isbn_10||[])].some(n=>isbn13(n)===i),es=(x.languages||[]).some(l=>l.key==='/languages/spa'),ed=(x.publishers||[])[0]||'',casa=editorial&&ed&&(llano(ed).includes(llano(editorial))||llano(editorial).includes(llano(ed)));
-        return [{mini:OLC(c,'M'),url:OLC(c,'L'),nota:su?'Tu edición':[ed,anioDe(x.publish_date)].filter(Boolean).join(', '),peso:(su?8:0)+(casa?3:0)+(es?2:0)}]}),
-        ...(o.cover_i?[{mini:OLC(o.cover_i,'M'),url:OLC(o.cover_i,'L'),nota:'',peso:0}]:[])]);
-    }));
-  };
-  const porIsbn=async()=>{if(!i)return;const d=await consulta(i);if(d&&d.error)mal++;if(d&&d.portada)pon([{mini:d.portada,url:d.portada,nota:'Tu edición',peso:9}])};
-  const google=async()=>{if(!P.google||!tit)return;const j=await pideJSON(`https://www.googleapis.com/books/v1/volumes?country=ES&maxResults=20&q=${q(`intitle:"${tit}"`+(aut?` inauthor:"${aut}"`:''))}&key=${q(P.google)}`);
-    pon((j.items||[]).flatMap(({volumeInfo:g={}})=>{const u=((g.imageLinks||{}).thumbnail||'').replace(/^http:/,'https:').replace('&edge=curl','');return u?[{mini:u,url:u,nota:[g.publisher,anioDe(g.publishedDate)].filter(Boolean).join(', '),peso:(g.language==='es'?2:0)+((g.industryIdentifiers||[]).some(x=>i&&isbn13(x.identifier)===i)?8:0)}]:[]}))};
-  await Promise.all([ol,porIsbn,google].map(f=>f().catch(()=>{mal++})));
-  return mal;
-}
+/* ---------- buscar la portada en los catálogos (portadas.js) ---------- */
 let pegaFoto=null; /* con esta hoja abierta, una imagen pegada es la portada */
 function buscaPortada(id){
-  const b=books.find(x=>x.id===id);if(!b)return;let vivo=true,l=[],turno=0;const prov=Datos.provisional(b.titulo);
-  hoja(cab('Buscar portada','')+`<div class="hoja-b"><form id="pF" class="dos" autocomplete="off">${campo('pt','Título',prov?'':b.titulo)}${campo('pa','Autor',b.autor)}<button class="btn" style="grid-column:1/-1">Buscar otra vez</button></form>
-    <p class="nota" id="pN" role="status"></p>${BARRA('pB')}<ul class="tapas" id="pL"></ul>
-    <div class="bloque" style="margin-top:20px"><p>¿No está la tuya?</p><p class="nota" style="margin:0 0 10px">Búscala en Google, copia la imagen y pégala aquí. O hazle una foto.</p><div class="linea"><a class="btn" id="pG" target="_blank" rel="noopener noreferrer">Buscar en Google</a><button class="btn" id="pP">Pegar imagen</button><label class="btn">Hacer o elegir foto<input type="file" id="pS" accept="image/*" hidden></label></div></div>
-  </div><div class="hoja-p"><button class="btn" id="pV">Volver al libro</button></div>`,{alCerrar:()=>{vivo=false;pegaFoto=null}});
-  const suya=f=>{ver(id);cambiaFoto(id,f)}, nota=t=>{if(vivo)$('#pN').textContent=t};pegaFoto=suya;
-  const pinta1=()=>{if(!vivo)return;l.sort((a,c)=>c.peso-a.peso);$('#pL').innerHTML=l.slice(0,36).map(x=>`<li><button data-u="${esc(x.url)}" aria-label="Usar esta portada${x.nota?': '+esc(x.nota):''}"><img src="${esc(x.mini)}" alt="" loading="lazy" referrerpolicy="no-referrer"><small>${esc(x.nota)}</small></button></li>`).join('')};
-  /* Los catálogos dan a veces una imagen vacía de un punto */
-  $('#pL').addEventListener('load',e=>{if(e.target.tagName==='IMG'&&e.target.naturalWidth<40)fuera(e.target)},true);$('#pL').addEventListener('error',e=>{if(e.target.tagName==='IMG')fuera(e.target)},true);
-  const fuera=im=>{const li=im.closest('li');if(!li)return;const u=li.querySelector('button').dataset.u;l=l.filter(x=>x.url!==u);li.remove()};
-  const busca1=async()=>{
-    const yo=++turno,titulo=$('#f_pt').value.trim(),autor=$('#f_pa').value.trim();l=[];pinta1();
-    $('#pG').href='https://www.google.com/search?udm=2&q='+encodeURIComponent([titulo,autor,b.editorial,'portada libro'].filter(Boolean).join(' ')||'libro '+b.isbn);
-    if(!navigator.onLine)return nota('Hace falta conexión para buscar.');if(!titulo&&!isbn13(b.isbn))return nota('Escribe el título.');
-    nota('Buscando…');barra($('#pB'));const mal=await portadasDe({titulo,autor,isbn:b.isbn,editorial:b.editorial},x=>{if(yo===turno&&vivo){l.push(...x);pinta1();nota('Toca la que sea la tuya.')}});
-    if(!vivo||yo!==turno)return;barra($('#pB'),false);nota(l.length?'Toca la que sea la tuya.':mal?'Los catálogos no responden ahora. Prueba luego.':'No hay portadas de este libro en los catálogos.');
-  };
-  $('#pF').onsubmit=e=>{e.preventDefault();busca1()};$('#pV').onclick=()=>ver(id);$('#pS').onchange=e=>{const f=e.target.files[0];if(f)suya(f)};
-  $('#pP').onclick=async()=>{try{for(const x of await navigator.clipboard.read()){const k=x.types.find(y=>/^image\//.test(y));if(k)return suya(await x.getType(k))}nota('No hay ninguna imagen copiada. En Google, mantén pulsada la foto (o botón derecho) y elige Copiar imagen.')}catch(e){nota('El navegador no deja leer lo copiado. Guarda la imagen y usa «Hacer o elegir foto».')}};
-  $('#pL').onclick=async e=>{const x=e.target.closest('[data-u]');if(!x)return;const u=x.dataset.u;$('#pL').inert=true;nota('Guardando la portada…');barra($('#pB'));
-    let f=null;try{const c=new AbortController(),t=setTimeout(()=>c.abort(),12000),z=await fetch(u,{signal:c.signal,referrerPolicy:'no-referrer'}),g=z.ok&&await z.blob();clearTimeout(t);if(g&&/^image\//.test(g.type)&&g.size>500)f=g}catch(y){}
-    if(!vivo)return;ver(id);if(f)return cambiaFoto(id,f,true);
+  const b=books.find(x=>x.id===id);if(!b)return;let M=null;
+  hoja(cab('Buscar portada','')+`<div class="hoja-b" id="pZ"></div><div class="hoja-p"><button class="btn" id="pV">Volver al libro</button></div>`,{alCerrar:()=>{if(M)M.cierra();pegaFoto=null}});
+  const suya=f=>{ver(id);cambiaFoto(id,f)};pegaFoto=suya;$('#pV').onclick=()=>ver(id);
+  M=Portadas.monta($('#pZ'),{titulo:Datos.provisional(b.titulo)?'':b.titulo,autor:b.autor,isbn:b.isbn,editorial:b.editorial,google:P.google,pide:u=>pideJSON(u),consulta:i=>consulta(i),foto:suya,async elige(f,u){
+    ver(id);if(f)return cambiaFoto(id,f,true);
     /* Esa web no deja guardar la imagen: queda el enlace, que necesita conexión */
     let an,vieja;try{await modifica(id,async a=>{an=a;vieja=a.foto?await fotoDe(id):null;return {libro:{...a,foto:false,portada:u,fotoEl:Date.now()},foto:null}})}catch(y){return di('No se ha podido guardar.')}
-    pinta();ver(id);di('Portada cambiada. Se verá solo con conexión','Deshacer',async()=>{await modifica(id,a=>({libro:{...a,foto:!!vieja,portada:an.portada,fotoEl:Date.now()},foto:vieja||null}));pinta();if(viendo===id)ver(id)})};
-  busca1();
+    pinta();ver(id);di('Portada cambiada. Se verá solo con conexión','Deshacer',async()=>{await modifica(id,a=>({libro:{...a,foto:!!vieja,portada:an.portada,fotoEl:Date.now()},foto:vieja||null}));pinta();if(viendo===id)ver(id)})}});
 }
 function ver(id){
   const b=books.find(x=>x.id===id);if(!b)return;const otras=books.filter(x=>x!==b&&Datos.relacion(x,b)),hermanos=b.serie?books.filter(x=>x!==b&&llano(x.serie)===llano(b.serie)).sort((a,c)=>(a.tomo||1e6)-(c.tomo||1e6)):[];
@@ -665,7 +626,7 @@ const GENEROS=[['Poesía',/\bpoe(try|ms|sía|mario|sías)\b/i],['Teatro',/\b(dra
 function generosDe(l){const s=l.join(' | ');let g=GENEROS.filter(x=>x[1].test(s)).map(x=>x[0]);if(g.includes('Novela'))g=g.filter(x=>!['Historia','Biografía','Ensayo'].includes(x));return g.slice(0,2)}
 /* Solo los párrafos en español: una sinopsis en inglés taparía el hueco para siempre */
 /* Open Library pone a veces la editorial como autor, repetida: «Puffin Puffin» */
-const autores=s=>{const l=String(s||'').split(',').map(x=>x.trim()).filter(Boolean),b=l.filter(x=>!/^(\S{3,}) \1$/i.test(x));return (b.length?b:l).join(', ')};
+const autores=Datos.autores;
 /* De un libro en otro idioma vale también la sinopsis sin traducir */
 const sinopsisEn=(t,idioma)=>enEspanol(t)||(idioma&&llano(idioma)!=='espanol'?sinMarcas(t):'');
 /* Por las palabras más comunes: tienen que abundar las españolas y ganar a las de los idiomas parecidos */

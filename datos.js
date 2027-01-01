@@ -59,6 +59,8 @@ function completa(m,n){const l={...m};let cambia=false;if(provisional(l.titulo)&
   if(n.serie&&(!l.serie||(!l.tomo&&n.tomo&&pal(l.serie)===pal(n.serie)))){l.serie=l.serie||n.serie;l.tomo=n.tomo||null;cambia=true}return {l,cambia}}
 /* Los tomos que faltan en una serie, del 1 al más alto que se tiene */
 function faltan(libros,serie){const t=new Set(libros.filter(b=>b.estado!=='deseo'&&pal(b.serie)===pal(serie)).map(b=>b.tomo).filter(Boolean)),f=[];for(let i=1;i<Math.min(500,Math.max(0,...t));i++)if(!t.has(i))f.push(i);return f}
+/* Open Library trae a veces autores repetidos, «Puffin Puffin» */
+const autores=s=>{const l=String(s||'').split(',').map(x=>x.trim()).filter(Boolean),b=l.filter(x=>!/^(\S{3,}) \1$/i.test(x));return (b.length?b:l).join(', ')};
 /* ISBN: todo a 13 cifras, comprobando la cifra de control */
 function isbn13(s){
   s=String(s||'').toUpperCase().replace(/[^0-9X]/g,'');
@@ -157,5 +159,5 @@ addEventListener('DOMContentLoaded',()=>{
 });
 /* Al volver atrás, el navegador puede enseñar la página como estaba: se recarga para ver los datos de ahora */
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-return {ESTADOS,uid,llano,plural,abrePapel,abreVisor,pide,tx,lee,todos,SEGURA,lista,num,normaliza,separa,clave,parecido,provisional,leFalta,completa,faltan,relacion,indice,describeEd,hayEd,controlEd,conNota,isbn13,leeJSON,esPlantilla,mismo,tituloDe,ficheroDe,prefs,pref,borrados,anotaBorrado,olvidaBorrado,copiaVisor,anotaCopia,deja,recoge,hoy,entrega,aspecto};
+return {ESTADOS,autores,uid,llano,plural,abrePapel,abreVisor,pide,tx,lee,todos,SEGURA,lista,num,normaliza,separa,clave,parecido,provisional,leFalta,completa,faltan,relacion,indice,describeEd,hayEd,controlEd,conNota,isbn13,leeJSON,esPlantilla,mismo,tituloDe,ficheroDe,prefs,pref,borrados,anotaBorrado,olvidaBorrado,copiaVisor,anotaCopia,deja,recoge,hoy,entrega,aspecto};
 })();

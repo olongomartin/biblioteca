@@ -454,7 +454,7 @@ def test_estanteria_con_placas_y_ficha(ctx, web):
 
 
 def test_sinopsis_sin_red_no_dice_que_no_existe(ctx, web):
-    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="G. H. Bayal", added=1)]); p.evaluate("pideJSON=async()=>{throw Error('red')};0"); p.click("[data-abre=b-1]"); p.wait_for_selector("text=no responden ahora"); assert p.evaluate("localStorage.getItem('biblioteca_buscados2')") is None
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="G. H. Bayal", added=1)]); p.evaluate("pideJSON=async()=>{throw Error('red')};0"); p.click("[data-abre=b-1]"); p.wait_for_selector("text=no responden ahora"); assert p.evaluate("localStorage.getItem('biblioteca_buscados3')") is None
 
 
 def test_inicio_siempre_a_la_vista_y_lista(ctx, web):
@@ -610,3 +610,23 @@ def test_elegir_sinopsis_sin_que_se_muevan(ctx, web):
     p.evaluate("""([a,b])=>{window.N=0;sinopsisPosibles=async(d,llega)=>{N++;llega([{texto:a,de:'Wikipedia',seguro:false,vale:true,peso:4}]);await new Promise(r=>setTimeout(r,4300));llega([{texto:b,de:'Open Library',seguro:true,vale:true,peso:8}]);await new Promise(r=>setTimeout(r,60000));return 0}}""", [uno, dos])
     p.click("[data-abre=b-1]"); p.click("#bSinO"); p.wait_for_selector("text=Buscando en los catálogos"); assert not p.is_visible("#sH"); p.wait_for_selector("text=Sigo mirando por si hay más"); assert p.is_visible("text=Opción 1")
     p.wait_for_selector("text=Búsqueda terminada. He encontrado 2", timeout=9000); assert not p.is_visible("#sB") and [x[:9] for x in p.locator("#sL p").all_inner_texts()] == [uno[:9], dos[:9]]; p.click("[data-usa='1']"); p.wait_for_selector("text=Sinopsis guardada"); assert p.evaluate("books[0].sinopsis") == dos
+
+
+def digitales(ctx, web, n=3, **k):
+    p = ctx.new_page(); p.set_viewport_size(dict(width=k.get("w", 390), height=844)); p.goto(web + "digital/"); p.set_input_files("#pick", [dict(name=f"Nemo {i} - Autor.txt", mimeType="text/plain", buffer=(f"Texto {i}. " * 900).encode()) for i in range(n)]); p.wait_for_function(f"document.querySelectorAll('.ficha.file').length==={n}"); return p
+
+
+def test_digitales_varios_a_la_vez(ctx, web):
+    p = digitales(ctx, web); p.click("text=Seleccionar"); assert p.is_disabled("[data-a=quitar]"); p.click(".file >> nth=0"); p.click(".file .leer >> nth=1"); assert p.inner_text("#selN") == "2 elegidos" and not p.is_visible("#menu") and not p.is_visible("#reader") and p.locator(".marcado").count() == 2
+    p.click("[data-a=cambiar]"); p.click(".varios .main"); p.wait_for_selector("text=No has cambiado nada"); p.select_option("#v-cat", "nueva"); p.fill("#v-new", "Viajes <b>"); p.select_option("#v-est", "100"); p.click(".varios .main"); p.wait_for_selector("text=2 documentos cambiados"); assert not p.is_visible("#selB") and p.inner_text("[data-a=estado][data-id=leido]").startswith("2") and p.is_visible(".generos >> text=Viajes <b>")
+    p.click("#toast button"); assert p.inner_text("[data-a=estado][data-id=leido]").startswith("0") and not p.is_visible(".generos >> text=Viajes <b>")
+    p.once("dialog", lambda d: d.accept()); p.click("[data-a=elegir]"); p.click("#selT"); assert p.inner_text("#selT") == "Ninguno"; p.click("[data-a=quitar]"); p.wait_for_selector("text=3 documentos quitados"); assert p.locator(".file").count() == 0 and not p.is_visible("#selB"); p.click("#toast button"); assert p.locator(".file").count() == 3
+    p.click("[data-a=estanteria]"); p.click("[data-a=elegir]"); p.click(".lomo >> nth=0"); assert p.locator(".hueco.marcado").count() == 1; p.click("[data-a=sacar]"); p.wait_for_url("**/copia.html*"); p.wait_for_selector("text=Nemo"); assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+
+
+def test_digitales_buscar_portada(ctx, web):
+    im = img("blue", t=(200, 300))["buffer"]; ctx.route("https://covers.openlibrary.org/**", lambda r: r.fulfill(body=im, content_type="image/png", headers={"Access-Control-Allow-Origin": "*" if "/1-" in r.request.url else "https://otra.invalid"}))
+    ctx.route("https://openlibrary.org/**", lambda r: r.fulfill(json=dict(docs=[dict(key="/works/OL1W", title="Nemo 0", author_name=["Autor"])]) if "search.json" in r.request.url else dict(entries=[dict(covers=[1], publishers=["Una"]), dict(covers=[2], publishers=["Otra"])]), headers={"Access-Control-Allow-Origin": "*"}))
+    p = digitales(ctx, web, 2); p.select_option("#order", "name"); p.click("[data-a=menu] >> nth=0"); p.click("[data-a=leido]"); p.click("#toast button"); p.wait_for_selector("#menu >> text=Marcar como leído")
+    p.click("[data-a=busca]"); assert p.input_value("#f_pt") == "Nemo 0" and p.input_value("#f_pa") == "Autor"; p.wait_for_selector("text=Búsqueda terminada"); assert p.is_visible("#pH"); p.click("[aria-label$=Otra]"); p.wait_for_selector("text=Esa web no deja"); p.click("[aria-label$=Una]"); p.wait_for_selector("text=Portada cambiada"); assert p.locator(".file .tapa img").count() == 1
+    p.click("#toast button"); assert p.locator(".file .tapa img").count() == 0; p.click("[data-a=menu] >> nth=0"); p.click("[data-a=busca]"); p.click("text=Volver al documento"); p.wait_for_selector("#menu .ficha-d")
