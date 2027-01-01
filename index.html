@@ -68,7 +68,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="recorte.js"></script><script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='6.1';
+const VERSION='6.2';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -367,7 +367,7 @@ async function buscaSinopsis(id){
   if(!navigator.onLine)return nota('Sin conexión. Se buscará otro día.');
   nota('Buscando sinopsis…');barra($('#bSinB'));if($('#bSin'))$('#bSin').disabled=true;
   const i=isbn13(b.isbn);let d=i?await consulta(i).catch(()=>({error:1})):null, fallo=!!(d&&d.error);
-  if(!d||d.error||!d.sinopsis){const x=await sinopsisDe({titulo:Datos.provisional(b.titulo)?(d&&d.titulo)||'':b.titulo,autor:b.autor||(d&&d.autor)||''}).catch(()=>null);if(!x||(x.fallo&&!x.sinopsis))fallo=true;if(x)d={...(d&&!d.error?d:{}),sinopsis:x.sinopsis,generos:d&&d.generos&&d.generos.length?d.generos:x.generos}}
+  if(!d||d.error||!d.sinopsis){const x=await sinopsisDe({titulo:Datos.provisional(b.titulo)?(d&&d.titulo)||'':b.titulo,autor:autores(b.autor)||(d&&d.autor)||'',idioma:b.idioma}).catch(()=>null);if(!x||(x.fallo&&!x.sinopsis))fallo=true;if(x)d={...(d&&!d.error?d:{}),sinopsis:x.sinopsis,generos:d&&d.generos&&d.generos.length?d.generos:x.generos}}
   if(!fallo)anotaBuscado(id);
   const cambio=d&&!d.error&&await aplicaDatos(id,d).catch(()=>false);if(cambio)pinta();
   if(!aqui())return;const a=document.activeElement;
@@ -388,7 +388,7 @@ const OLC=(c,t)=>`https://covers.openlibrary.org/b/id/${c}-${t}.jpg`;
 /* Da las portadas que haya: {mini, url, nota, peso}. Primero la de ese ISBN, luego las ediciones en español */
 async function portadasDe({titulo,autor,isbn,editorial},llega){
   const i=isbn13(isbn),visto=new Set();let mal=0;const pon=x=>{const l=x.filter(y=>/^https:/.test(y.url)&&!visto.has(y.url));l.forEach(y=>visto.add(y.url));if(l.length)llega(l)};
-  const q=encodeURIComponent, tit=titulo.split(':')[0].trim(), aut=autor.split(',')[0].trim();
+  const q=encodeURIComponent, tit=titulo.split(':')[0].trim(), aut=autores(autor).split(',')[0].trim();
   const ol=async()=>{
     if(!tit)return;const j=await pideJSON(`https://openlibrary.org/search.json?limit=8&fields=key,title,author_name,cover_i&title=${q(tit)}${aut?'&author='+q(aut):''}`);
     const ob=(j.docs||[]).filter(x=>Datos.parecido({titulo:x.title||'',autor:(x.author_name||[]).join(' ')},{titulo:tit,autor:aut})).slice(0,3);
@@ -437,11 +437,11 @@ function buscaPortada(id){
 function ver(id){
   const b=books.find(x=>x.id===id);if(!b)return;const otras=books.filter(x=>x!==b&&Datos.relacion(x,b)),hermanos=b.serie?books.filter(x=>x!==b&&llano(x.serie)===llano(b.serie)).sort((a,c)=>(a.tomo||1e6)-(c.tomo||1e6)):[];
   const f=Datos.ficheroDe(b,docs),d=[['Editorial',b.editorial],['Colección',b.coleccion],['Edición',b.edicion],['Año',b.anio],['Primera edición',b.primera!==b.anio?b.primera:''],['Páginas',b.paginas],['Idioma',b.idioma],['Ubicación',b.ubicacion],['ISBN',b.isbn]].filter(x=>x[1]);
-  hoja(cab(esc(b.titulo),esc(b.autor),`<div class="lado-f"><label class="cambia-f">${tapa(b)}<span>${b.foto||b.portada?'Cambiar foto':'Poner foto'}</span><input type="file" id="fTapa" accept="image/*"></label><button class="enl" id="bPor">Buscarla</button>${b.foto?'<button class="enl" id="bRec">Recortar</button>':''}</div>`)+`<div class="hoja-b">
+  hoja(cab(esc(b.titulo),esc(b.autor),`<div class="lado-f"><label class="cambia-f">${tapa(b)}<span>${b.foto||b.portada?'Cambiar foto':'Poner foto'}</span><input type="file" id="fTapa" accept="image/*"></label><button class="enl" id="bPor">Buscar portada</button>${b.foto?'<button class="enl" id="bRec">Recortar</button>':''}</div>`)+`<div class="hoja-b">
     ${b.estado==='deseo'?'<div class="bloque quiero"><p>Está en tu lista «Lo quiero»</p><button class="btn pri" id="bTengo">Ya lo tengo</button></div>':`<div class="bloque"><div class="seg">${ORDEN.map(k=>`<button data-pon="${k}" aria-pressed="${b.estado===k}">${ESTADOS[k]}</button>`).join('')}</div>${b.estado==='leido'?`<label class="fleido">Leído el <input type="date" id="fLeido" value="${esc(b.leidoEl)}" max="${hoyISO()}"></label>`:''}</div>`}
     ${b.serie?`<div class="bloque"><p>Serie</p><p class="tx">${esc(b.serie)}${b.tomo?`, número ${b.tomo}`:''}${textoFaltan(b.serie)?`. Te ${textoFaltan(b.serie)}`:''}</p>${hermanos.length?`<div class="tomos">${hermanos.map(x=>`<button class="chip" data-abre="${esc(x.id)}">${x.tomo?x.tomo+'. ':''}${esc(x.titulo)}${x.estado==='deseo'?' (lo quiero)':''}</button>`).join('')}</div>`:''}</div>`:''}
     <div class="bloque"><p>Tu valoración</p><div class="estrellas">${[1,2,3,4,5].map(n=>`<button data-estrella="${n}" aria-label="${n} de 5" aria-pressed="${b.valoracion===n}">${n<=b.valoracion?'★':'☆'}</button>`).join('')}</div></div>
-    ${b.sinopsis?`<div class="bloque"><p>Sinopsis</p><div class="sinopsis">${esc(b.sinopsis)}</div></div>`:`<div class="bloque"><p>Sinopsis</p><p class="nota" id="nSin" role="status" style="margin-top:0">Todavía no la tiene.</p>${BARRA('bSinB')}<div class="linea"><button class="btn" id="bSin">Buscarla</button><a class="btn" href="copia.html?completar=${esc(b.id)}">Pedírsela a tu IA</a></div></div>`}
+    ${b.sinopsis?`<div class="bloque"><p>Sinopsis</p><div class="sinopsis">${esc(b.sinopsis)}</div></div>`:`<div class="bloque"><p>Sinopsis</p><p class="nota" id="nSin" role="status" style="margin-top:0">${buscados()[b.id]?'No apareció al buscarla.':'Todavía no la tiene.'}</p>${BARRA('bSinB')}<div class="linea"><button class="btn" id="bSin">Buscarla</button><a class="btn" href="copia.html?completar=${esc(b.id)}">Pedírsela a tu IA</a></div></div>`}
     ${otras.length?`<div class="bloque"><p>También tienes</p><ul class="filas">${otras.map(x=>`<li><label><span class="d">${esc(x.titulo)}<small>${esc([x.estado==='deseo'&&'Lo quiero',Datos.describeEd(x)||'Sin datos de la edición'].filter(Boolean).join(', '))}</small></span><button class="btn" data-abre="${esc(x.id)}">Ver</button></label></li>`).join('')}</ul></div>`:''}
     ${b.notas?`<div class="bloque"><p>Tus notas</p><div class="sinopsis">${esc(b.notas)}</div></div>`:''}
     ${d.length?`<dl>${d.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:''}
@@ -610,6 +610,10 @@ function deInventaire(j,i){
 const GENEROS=[['Poesía',/\bpoe(try|ms|sía|mario|sías)\b/i],['Teatro',/\b(drama|plays|teatro|obra teatral)\b/i],['Relato',/\b(short stories|cuentos|relatos)\b/i],['Intriga',/\b(detective|mystery|thrillers?|suspense|polic[ií]ac[ao]s?|novela negra|crime fiction)\b/i],['Infantil',/\b(juvenile|children'?s|infantil|juvenil)\b/i],['Cómic',/\b(comics?|cómics?|graphic novels?|historieta)\b/i],['Ensayo',/\b(essays?|ensayos?)\b/i],['Cocina',/\b(cooking|cookery|cocina)\b/i],['Novela',/\b(novels?|novelas?|fiction|ficción)\b/i],['Biografía',/\b(biograph(y|ies)|autobiography|biografías?|memorias|memoirs?)\b/i],['Historia',/\b(history|historia)\b/i]];
 function generosDe(l){const s=l.join(' | ');let g=GENEROS.filter(x=>x[1].test(s)).map(x=>x[0]);if(g.includes('Novela'))g=g.filter(x=>!['Historia','Biografía','Ensayo'].includes(x));return g.slice(0,2)}
 /* Solo los párrafos en español: una sinopsis en inglés taparía el hueco para siempre */
+/* Open Library pone a veces la editorial como autor, repetida: «Puffin Puffin» */
+const autores=s=>{const l=String(s||'').split(',').map(x=>x.trim()).filter(Boolean),b=l.filter(x=>!/^(\S{3,}) \1$/i.test(x));return (b.length?b:l).join(', ')};
+/* De un libro en otro idioma vale también la sinopsis sin traducir */
+const sinopsisEn=(t,idioma)=>enEspanol(t)||(idioma&&llano(idioma)!=='espanol'?limpia(String(t||'').split(/\n\s*-{3,}\s*\n/)[0].replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_#]+/g,'')).slice(0,1500):'');
 function enEspanol(t){
   const n=(s,x)=>(s.match(x)||[]).length;
   return limpia(String(t||'').replace(/\r/g,'').split(/\n\s*-{3,}\s*\n|\n{2,}/).map(s=>s.replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_#]+/g,'').trim())
@@ -618,7 +622,7 @@ function enEspanol(t){
 const coleccion=s=>String(s||'').replace(/^\s*colecci[oó]n\s+/i,'').replace(/\s*(--|;)\s*/g,', ').replace(/[\s.,]+$/,'');
 function deDetalles(j,i){const D=((j&&j['ISBN:'+i])||{}).details;if(!D)return {};
   return {paginas:D.number_of_pages||'',idioma:IDIOMAS[String(((D.languages||[])[0]||{}).key||'').split('/').pop()]||'',coleccion:coleccion((D.series||[])[0]),generos:generosDe([...(D.genres||[]),...(D.subjects||[])]),
-    sinopsis:enEspanol(D.description&&D.description.value||D.description),obra:/^\/works\/OL\w+$/.test(((D.works||[])[0]||{}).key)?D.works[0].key:''}}
+    sinopsis:sinopsisEn(D.description&&D.description.value||D.description,IDIOMAS[String(((D.languages||[])[0]||{}).key||'').split('/').pop()]),obra:/^\/works\/OL\w+$/.test(((D.works||[])[0]||{}).key)?D.works[0].key:''}}
 /* Artículo de Wikipedia: el que enlaza el catálogo o, si no, uno con el mismo título que nombre al autor */
 async function sinopsisWiki(d,titulo){
   const W='https://es.wikipedia.org/', pal=s=>llano(s).replace(/\(.*?\)/g,' ').replace(/[^a-z0-9]+/g,' ').trim(), firma=t=>t.length>60?t+' (Wikipedia)':'';
@@ -638,7 +642,7 @@ async function sinopsisDe(d,obra,wiki){
   };
   let mal=0;const [o,w]=await Promise.all([ol().catch(()=>{mal++;return null}),sinopsisWiki(d,wiki).catch(()=>{mal++;return ''})]);
   let g=w?generosDe([w.split('.')[0]]):[];if(!g.length&&o&&(o.subjects||[]).some(s=>/^(fiction|novela|ficción|spanish fiction)$/i.test(s)))g=['Novela'];
-  return {sinopsis:(o&&enEspanol(o.description&&o.description.value||o.description))||w||'',generos:g,fallo:mal>0};
+  return {sinopsis:(o&&enEspanol(o.description&&o.description.value||o.description))||w||(o&&sinopsisEn(o.description&&o.description.value||o.description,d.idioma))||'',generos:g,fallo:mal>0};
 }
 function deOpenLibrary(j,i){const O=j&&j['ISBN:'+i];return O?{titulo:O.title||'',autor:(O.authors||[]).map(a=>a.name).join(', '),editorial:((O.publishers||[])[0]||{}).name||'',anio:anioDe(O.publish_date),paginas:O.number_of_pages||'',portada:(O.cover||{}).large||(O.cover||{}).medium||''}:{}}
 function deCitoid(j){const C=Array.isArray(j)&&j[0];return C&&C.itemType==='book'?{titulo:C.title||'',autor:(C.author||[]).map(a=>a.filter(Boolean).join(' ')).join(', '),editorial:C.publisher||'',anio:anioDe(C.date),paginas:parseInt(C.numPages)||'',coleccion:C.series?coleccion(C.series)+(C.seriesNumber?', '+C.seriesNumber:''):'',generos:generosDe((C.tags||[]).map(x=>x.tag||'')),idioma:IDIOMAS[String(C.language||'').slice(0,2)]||''}:{}}
@@ -647,7 +651,7 @@ async function consulta(i,avisa=()=>{}){
   let falla=false;const S=[{},{},{},{},{}]; /* por orden de confianza: Google, Open Library, Inventaire, Wikipedia y la ficha larga de Open Library */
   const une=()=>{const d={titulo:'',autor:'',editorial:'',coleccion:'',anio:'',primera:'',paginas:'',generos:[],sinopsis:'',idioma:'',portada:''}, hay=x=>Array.isArray(x)?x.length:x;
     for(const x of S)for(const k in d)if(k!=='portada'&&!hay(d[k])&&hay(x[k]))d[k]=x[k];
-    d.portada=S[1].portada||S[2].portada||S[0].portada||'';return d}; /* en la portada, antes los que dejan guardarla */
+    d.autor=autores(d.autor);d.portada=S[1].portada||S[2].portada||S[0].portada||'';return d}; /* en la portada, antes los que dejan guardarla */
   const pide=(n,u,f,ms)=>pideJSON(u,ms).then(j=>f(j,i)).catch(e=>{if(e.message!=='404')falla=true;return {}}).then(d=>{S[n]=d;const x=une();if(x.titulo)avisa(x,'datos')});
   const flojo=()=>{const d=une();return !d.titulo||!d.autor};
   /* Los catálogos de bibliotecas, a través de Wikipedia, tardan más: se piden si Open Library no lo tiene completo, sin esperar a Inventaire */

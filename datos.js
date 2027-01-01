@@ -48,7 +48,7 @@ const pal=s=>llano(s).replace(/[^a-z0-9]+/g,' ').trim();
 /* «García Márquez, Gabriel» y «Gabriel García Márquez» son el mismo */
 const clave=b=>pal(b.titulo)+'|'+pal(b.autor).split(' ').sort().join(' ');
 /* Parecidos: mismo título sin subtítulo y algún apellido en común (o sin autor). Se avisa, no se decide */
-const raiz=t=>pal(String(t).split(/[:(.\/]| - /)[0])||pal(t);
+const raiz=t=>{const r=pal(String(t).split(/[:(.\/]| - /)[0])||pal(t);return r.replace(/^(the|an?|el|la|los|las) (?=\S{3})/,'')}; /* «The Snowman» y «Snowman» */
 function parecido(a,b){if(raiz(a.titulo).length<3||raiz(a.titulo)!==raiz(b.titulo))return false;const x=pal(a.autor).split(' ').filter(w=>w.length>3),y=new Set(pal(b.autor).split(' '));return !x.length||!pal(b.autor)||x.some(w=>y.has(w))}
 /* «Libro 978…» es el título provisional de un código sin datos: cuenta como en blanco */
 const provisional=s=>/^Libro 97\d{11}$/.test(s||'');

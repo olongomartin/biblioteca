@@ -546,3 +546,8 @@ def test_buscar_portada(ctx, web):
     p.click("#pL button >> nth=0"); p.wait_for_selector("text=Portada cambiada"); assert p.evaluate("books[0].foto&&!books[0].portada"); p.click("#bPor"); p.wait_for_function("document.querySelectorAll('#pL li').length===2"); p.click("#pL button >> nth=1"); p.wait_for_selector("text=solo con conexión")
     assert p.evaluate("!books[0].foto&&books[0].portada.endsWith('/2-L.jpg')"); p.click("#tostada button"); p.wait_for_function("books[0].foto&&!books[0].portada")
     p.evaluate("pideJSON=async()=>{throw Error('red')};0"); p.click("#bPor"); p.wait_for_selector("text=no responden ahora"); p.click("#pV"); p.wait_for_selector("#edita")
+
+
+def test_autores_y_titulos_de_catalogo(ctx, web):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="X", added=1)]); assert p.evaluate("[autores('Puffin Puffin, Raymond Briggs'),autores('Puffin Puffin'),Datos.parecido({titulo:'The Snowman and the Snowdog',autor:'Raymond Briggs'},{titulo:'Snowman and the Snowdog',autor:'Raymond Briggs'})]") == ["Raymond Briggs", "Puffin Puffin", True]
+    d = "A boy builds a snowman and a snowdog, and the three of them fly to the North Pole to meet Father Christmas."; assert p.evaluate("d=>[sinopsisEn(d,'Inglés'),sinopsisEn(d,'Español'),sinopsisEn(d,'')]", d) == [d, "", ""]

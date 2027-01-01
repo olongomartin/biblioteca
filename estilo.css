@@ -127,7 +127,7 @@ main.ancho{padding-top:18px;padding-bottom:calc(90px + env(safe-area-inset-botto
 .hoja-c>div{flex:1;min-width:0}
 .hoja-c h2{font-size:1.5rem;overflow-wrap:anywhere}.hoja-c p{margin:4px 0 0;color:var(--tinta2)}
 .hoja-c .tapa{flex:none;width:6.2rem;font-size:.75rem}
-.cerrar{flex:none;border:0;background:none;width:2.75rem;height:2.75rem;font-size:1.7rem;line-height:1;margin:-6px -10px 0 0;color:var(--tinta2);border-radius:8px}
+.cerrar{flex:none;border:0;background:none;width:3.5rem;height:3.5rem;font-size:3rem;line-height:1;margin:-12px -14px 0 0;padding:0;color:var(--tinta);border-radius:8px}
 .hoja-b{padding:0 20px 8px}
 .hoja-p{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:10px;padding:12px 20px 16px;background:var(--papel);border-top:1px solid var(--linea);border-radius:0 0 14px 14px}
 .hoja-p .fin{margin-left:auto}
