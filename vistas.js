@@ -42,5 +42,11 @@ function globo(raiz,f){
 addEventListener('scroll',()=>{if(senalado)esconde()},{passive:true});
 /* Con el dedo, el primer toque en un lomo solo enseña: true si se queda ahí. Un toque fuera la quita */
 function toque(t){if(t&&t.classList.contains('lomo')&&dedo&&senalado!==t){ensena(t);return true}esconde();return false}
-return {huella,letra,tramos,estanteria,repite,globo,esconde,toque};
+/* La portada a pantalla completa. Se cierra con la X, con Escape o tocando fuera. Sin foto no hace nada */
+function amplia(el,titulo){
+  const i=el&&el.querySelector('img');if(!i||!i.src)return;const d=document.createElement('dialog');d.className='amplia';d.setAttribute('aria-label','Portada de '+titulo);
+  d.innerHTML='<button type="button" class="cerrar" aria-label="Cerrar">×</button><img alt="">';d.lastChild.src=i.src;d.lastChild.alt='Portada de '+titulo;
+  d.addEventListener('keydown',e=>e.stopPropagation());d.addEventListener('click',e=>{if(e.target!==d.lastChild)d.close()});d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal();
+}
+return {amplia,huella,letra,tramos,estanteria,repite,globo,esconde,toque};
 })();

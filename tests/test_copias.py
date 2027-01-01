@@ -585,3 +585,10 @@ def test_digitales_como_papel(ctx, web):
     p.click("[data-a=estado][data-id=leido]"); assert p.locator(".file").count() == 1; p.click("[data-a=limpia]"); p.click("[data-a=estanteria]"); assert p.locator(".lomo").count() == 4; p.hover(".lomo >> nth=1"); assert p.is_visible("#globo"); p.select_option("#order", "name"); assert p.locator(".placa").all_inner_texts() == ["D"]; p.click(".lomo >> nth=1"); assert p.is_visible("#menu"); p.click("#menu [data-a=read]")
     p.wait_for_selector("[data-r=cols]:visible"); two = p.inner_text(".rat"); ancho = lambda: p.evaluate("parseFloat(document.querySelector('.rtext').style.columnWidth)"); a = ancho(); p.click("[data-r=cols]"); b = ancho(); assert p.inner_text(".rat") != two and b > a and b == 680; p.click("[data-r=next]"); p.reload(); p.wait_for_selector("[data-r=cols]:visible"); assert ancho() == 680
     p.click("[data-r=close]"); p.wait_for_selector(".sigue"); assert p.locator(".sigue").bounding_box()["height"] < 60; p.set_viewport_size(dict(width=320, height=700)); assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+
+
+def test_ampliar_la_portada(ctx, web):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="X", sinopsis="s", added=1)]); p.click("[data-abre=b-1]"); assert not p.locator("#bAmp").count(); p.set_input_files("#fTapa", img("red")); p.click(".rec .si"); p.wait_for_selector("#bAmp img")
+    p.click("#bAmp"); p.wait_for_selector(".amplia img"); assert p.locator(".amplia img").bounding_box()["height"] > 400; p.click(".amplia .cerrar"); p.wait_for_selector(".amplia", state="detached"); assert p.is_visible("#edita")
+    p.click("#bAmp"); p.keyboard.press("Escape"); p.wait_for_selector(".amplia", state="detached"); assert p.is_visible("#edita")
+    p.goto(web + "digital/"); p.set_input_files("#pick", img("blue", "foto.png")); p.click("[data-r=close]"); p.click("[data-a=menu]"); p.click("#menu .cara"); p.wait_for_selector(".amplia img"); p.click(".amplia .cerrar"); assert p.is_visible("#menu .ficha-d")

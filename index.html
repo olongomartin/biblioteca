@@ -68,7 +68,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="recorte.js"></script><script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='7.0';
+const VERSION='7.0.1';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -467,7 +467,7 @@ function buscaPortada(id){
 function ver(id){
   const b=books.find(x=>x.id===id);if(!b)return;const otras=books.filter(x=>x!==b&&Datos.relacion(x,b)),hermanos=b.serie?books.filter(x=>x!==b&&llano(x.serie)===llano(b.serie)).sort((a,c)=>(a.tomo||1e6)-(c.tomo||1e6)):[];
   const f=Datos.ficheroDe(b,docs),d=[['Editorial',b.editorial],['Colección',b.coleccion],['Edición',b.edicion],['Año',b.anio],['Primera edición',b.primera!==b.anio?b.primera:''],['Páginas',b.paginas],['Idioma',b.idioma],['Ubicación',b.ubicacion],['ISBN',b.isbn]].filter(x=>x[1]);
-  hoja(cab(esc(b.titulo),esc(b.autor),`<div class="lado-f"><label class="cambia-f">${tapa(b)}<span>${b.foto||b.portada?'Cambiar foto':'Poner foto'}</span><input type="file" id="fTapa" accept="image/*"></label><button class="enl" id="bPor">Buscar portada</button>${b.foto?'<button class="enl" id="bRec">Recortar</button>':''}</div>`)+`<div class="hoja-b">
+  hoja(cab(esc(b.titulo),esc(b.autor),`<div class="lado-f">${b.foto||b.portada?`<button class="cara" id="bAmp" aria-label="Ampliar la portada">${tapa(b)}</button>`:tapa(b)}<label class="cambia-f"><span>${b.foto||b.portada?'Cambiar foto':'Poner foto'}</span><input type="file" id="fTapa" accept="image/*"></label><button class="enl" id="bPor">Buscar portada</button>${b.foto?'<button class="enl" id="bRec">Recortar</button>':''}</div>`)+`<div class="hoja-b">
     ${b.estado==='deseo'?'<div class="bloque quiero"><p>Está en tu lista «Lo quiero»</p><button class="btn pri" id="bTengo">Ya lo tengo</button></div>':`<div class="bloque"><div class="seg">${ORDEN.map(k=>`<button data-pon="${k}" aria-pressed="${b.estado===k}">${ESTADOS[k]}</button>`).join('')}</div>${b.estado==='leido'?`<label class="fleido">Leído el <input type="date" id="fLeido" value="${esc(b.leidoEl)}" max="${hoyISO()}"></label>`:''}</div>`}
     ${b.serie?`<div class="bloque"><p>Serie</p><p class="tx">${esc(b.serie)}${b.tomo?`, número ${b.tomo}`:''}${textoFaltan(b.serie)?`. Te ${textoFaltan(b.serie)}`:''}</p>${hermanos.length?`<div class="tomos">${hermanos.map(x=>`<button class="chip" data-abre="${esc(x.id)}">${x.tomo?x.tomo+'. ':''}${esc(x.titulo)}${x.estado==='deseo'?' (lo quiero)':''}</button>`).join('')}</div>`:''}</div>`:''}
     <div class="bloque"><p>Tu valoración</p><div class="estrellas">${[1,2,3,4,5].map(n=>`<button data-estrella="${n}" aria-label="${n} de 5" aria-pressed="${b.valoracion===n}">${n<=b.valoracion?'★':'☆'}</button>`).join('')}</div></div>
@@ -487,7 +487,7 @@ function ver(id){
   if(!b.sinopsis){$('#bSin').onclick=()=>eligeSinopsis(id);const t=buscados()[id];if(navigator.onLine&&(isbn13(b.isbn)||b.autor)&&!(t&&Date.now()-t<30*DIA))buscaSinopsis(id)}
   if($('#bSinO'))$('#bSinO').onclick=()=>eligeSinopsis(id);
   const s=$('#bSuelta');if(s)s.onclick=()=>cambia({digital:null});
-  $('#bPor').onclick=()=>buscaPortada(id);
+  if($('#bAmp'))$('#bAmp').onclick=()=>Vistas.amplia($('#bAmp'),b.titulo);$('#bPor').onclick=()=>buscaPortada(id);
   if($('#bRec'))$('#bRec').onclick=async()=>{const x=await fotoDe(id).catch(()=>null);if(x)cambiaFoto(id,x)};
   $('#fTapa').onchange=e=>{const x=e.target.files[0];e.target.value='';if(x)cambiaFoto(id,x)};
   const u=$('#fDig');if(u)u.onchange=async e=>{const x=e.target.files[0];if(!x)return;try{await modifica(id,a=>({libro:{...a,digital:{name:x.name,size:x.size}}}));await sube([x])}catch(y){di('No se ha podido guardar el fichero. Puede que falte espacio.')}};
