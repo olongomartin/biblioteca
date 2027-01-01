@@ -66,7 +66,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='5.1';
+const VERSION='5.2';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -310,10 +310,17 @@ async function buscaSinopsis(id){
   if(!aqui())return;barra($('#bSinB'),false);if($('#bSin'))$('#bSin').disabled=false;
   nota(fallo?'Los buscadores no responden ahora. Prueba luego.':P.google?'No la he encontrado en ningún catálogo.':'No está en los catálogos gratuitos. Con una clave de Google Books salen más (⋯ > Datos de los libros).');
 }
+/* fotoEl es la fecha de la portada: sin ella, al juntar dispositivos no se sabría que solo ha cambiado la foto */
+async function cambiaFoto(id,file){
+  let f;try{f=await reduce(file)}catch(e){return di('No se ha podido leer esa imagen. Prueba con otra.')}
+  let an,vieja;const repinta=()=>{pinta();if(viendo===id){const y=$('#velo').scrollTop;ver(id);$('#velo').scrollTop=y}};
+  try{await modifica(id,async a=>{an=a;vieja=a.foto?await fotoDe(id):null;return {libro:{...a,foto:true,portada:'',fotoEl:Date.now()},foto:f}})}catch(e){return di('No se ha podido guardar la foto. Puede que falte espacio.')}
+  repinta();di('Portada cambiada','Deshacer',async()=>{await modifica(id,a=>({libro:{...a,foto:!!vieja,portada:an.portada,fotoEl:Date.now()},foto:vieja||null}));repinta()});
+}
 function ver(id){
   const b=books.find(x=>x.id===id);if(!b)return;const otras=books.filter(x=>x!==b&&Datos.relacion(x,b));
   const f=Datos.ficheroDe(b,docs),d=[['Editorial',b.editorial],['Colección',b.coleccion],['Edición',b.edicion],['Año',b.anio],['Primera edición',b.primera!==b.anio?b.primera:''],['Páginas',b.paginas],['Idioma',b.idioma],['Ubicación',b.ubicacion],['ISBN',b.isbn]].filter(x=>x[1]);
-  hoja(cab(esc(b.titulo),esc(b.autor),tapa(b))+`<div class="hoja-b">
+  hoja(cab(esc(b.titulo),esc(b.autor),`<label class="cambia-f">${tapa(b)}<span>${b.foto||b.portada?'Cambiar foto':'Poner foto'}</span><input type="file" id="fTapa" accept="image/*"></label>`)+`<div class="hoja-b">
     <div class="bloque"><div class="seg">${ORDEN.map(k=>`<button data-pon="${k}" aria-pressed="${b.estado===k}">${ESTADOS[k]}</button>`).join('')}</div></div>
     <div class="bloque"><p>Tu valoración</p><div class="estrellas">${[1,2,3,4,5].map(n=>`<button data-estrella="${n}" aria-label="${n} de 5" aria-pressed="${b.valoracion===n}">${n<=b.valoracion?'★':'☆'}</button>`).join('')}</div></div>
     ${b.sinopsis?`<div class="bloque"><p>Sinopsis</p><div class="sinopsis">${esc(b.sinopsis)}</div></div>`:`<div class="bloque"><p>Sinopsis</p><p class="nota" id="nSin" role="status" style="margin-top:0">Todavía no la tiene.</p>${BARRA('bSinB')}<div class="linea"><button class="btn" id="bSin">Buscarla</button><a class="btn" href="copia.html?completar=${esc(b.id)}">Pedírsela a tu IA</a></div></div>`}
@@ -330,6 +337,7 @@ function ver(id){
   $('#edita').onclick=()=>edita(b);$('#elimina').onclick=()=>elimina(b);
   if(!b.sinopsis){$('#bSin').onclick=()=>buscaSinopsis(id);const t=buscados()[id];if(navigator.onLine&&(isbn13(b.isbn)||b.autor)&&!(t&&Date.now()-t<30*DIA))buscaSinopsis(id)}
   const s=$('#bSuelta');if(s)s.onclick=()=>cambia({digital:null});
+  $('#fTapa').onchange=e=>{const x=e.target.files[0];e.target.value='';if(x)cambiaFoto(id,x)};
   const u=$('#fDig');if(u)u.onchange=async e=>{const x=e.target.files[0];if(!x)return;try{await modifica(id,a=>({libro:{...a,digital:{name:x.name,size:x.size}}}));await sube([x])}catch(y){di('No se ha podido guardar el fichero. Puede que falte espacio.')}};
   $('#presta').onsubmit=e=>{e.preventDefault();if(b.prestado)return cambia({prestado:'',prestadoEl:''});
     const n=$('#aquien').value.trim();if(!n)return $('#aquien').focus();
@@ -434,6 +442,7 @@ function edita(b,ini={}){
     const libro={...b,titulo:v('titulo')||'(Sin título)',autor:v('autor'),editorial:v('editorial'),coleccion:v('coleccion'),edicion:v('edicion'),anio:num(v('anio')),primera:num(v('primera')),paginas:num(v('paginas')),idioma:v('idioma'),
       estado:v('estado'),isbn:v('isbn'),ubicacion:v('ubicacion'),sinopsis:v('sinopsis'),notas:v('notas'),generos:lista(v('generos')),temas:lista(v('temas')),
       portada:SEGURA.test(url)&&!/^data:/i.test(url)?url:'',foto:foto?true:foto===null?false:b.foto};
+    libro.fotoEl=foto!==undefined||libro.portada!==b.portada?Date.now():b.fotoEl||0;
     if(nuevo){const h=Datos.indice(books).busca(libro);if(h){const e=Datos.describeEd(h.b),y=`«${h.b.titulo}»${e?' ('+e+')':''}`;if(!confirm(h.rel==='otra'?`Ya tienes ${y}. Esta es otra edición. ¿Añadirla aparte?`:h.rel==='duda'?`Ya tienes ${y} y no sé si es la misma edición. ¿Añadirlo aparte?\n\nSi cancelas, puedes apuntar la diferencia en «Nota de la edición».`:`Ya tienes ${y}, la misma edición. ¿Añadir otro ejemplar?`))return}}
     $('#bGuarda').disabled=true;
     try{if(nuevo)await guarda({libro,foto});else await modifica(b.id,a=>{for(const k in libro)if(JSON.stringify(libro[k])===JSON.stringify(b[k]))libro[k]=a[k];return {libro,foto}})}catch(x){const g=$('#bGuarda');if(g)g.disabled=false;di('No se ha podido guardar. Mira el aviso de arriba.');return}

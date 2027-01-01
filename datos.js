@@ -34,7 +34,7 @@ function normaliza(r){
     ubicacion:txt(r.ubicacion),isbn:txt(r.isbn),color:/^#[0-9a-f]{6}$/i.test(r.color)?r.color:'',
     notas:txt(r.notas),prestado:txt(r.prestado),prestadoEl:/^\d{4}-\d\d-\d\d$/.test(r.prestadoEl)?r.prestadoEl:'',
     digital:d&&typeof d.name==='string'&&d.size>0?{name:d.name.slice(0,250),size:+d.size}:null,
-    portada:SEGURA.test(p)?p:'',foto:!!r.foto,added,mod:Number(r.mod)||added
+    portada:SEGURA.test(p)?p:'',foto:!!r.foto,fotoEl:Number(r.fotoEl)||0,added,mod:Number(r.mod)||added
   };
 }
 function deDataURL(u){const [c,d]=u.split(','),b=atob(d),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new Blob([a],{type:c.slice(5).split(';')[0]})}

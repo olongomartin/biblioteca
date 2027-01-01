@@ -197,7 +197,7 @@ async function excel(){
 /* ---------- Importar: leer, comparar, enseñar y solo entonces guardar ---------- */
 const EST={nuevo:['Nuevos',true],reciente:['Más recientes en la copia',true],completa:['Completan lo que te falta',true],duda:['¿Son los mismos que ya tienes?',false],edicion:['Otra edición de libros que tienes',true],borrado:['Los eliminaste aquí',false],anterior:['Más recientes en este dispositivo',false],igual:['Ya los tienes igual',false]};
 const sinFecha=b=>{const {id,mod,added,foto,portada,...r}=b;return JSON.stringify(r)+!!(foto||portada)};
-const lectura=m=>JSON.stringify([m.place||null,m.done||0,m.cat||'',(m.marks||[]).map(k=>k.at).sort()]);
+const lectura=m=>JSON.stringify([m.place||null,m.done||0,m.cat||'',(m.marks||[]).map(k=>k.at).sort(),m.portadaEl||0]);
 async function leeCopias(files){
   const papel=[],digital=[],otros=[];let fecha=0,total='',cortado=false;
   for(const [nf,f] of files.entries()){
@@ -272,7 +272,10 @@ async function aplica(f,tal){
   }
   const a=f.x.m;
   if(f.m){const m={...f.m};for(const k of['place','done','cat','view'])if(a[k]===undefined)delete m[k];else m[k]=a[k];
-    const s=new Map([...(tal?[]:f.m.marks||[]),...(a.marks||[])].map(k=>[k.at,k]));if(s.size)m.marks=[...s.values()];else delete m.marks;m.mod=a.mod||a.added||Date.now();
+    const s=new Map([...(tal?[]:f.m.marks||[]),...(a.marks||[])].map(k=>[k.at,k]));if(s.size)m.marks=[...s.values()];else delete m.marks;
+    /* Una copia sin portada propia no quita la que se puso aquí, salvo en Total */
+    if((a.portadaEl||tal)&&(a.portadaEl||0)!==(m.portadaEl||0))for(const k of['thumb','wide','propia','portadaEl'])if(a[k]===undefined)delete m[k];else m[k]=a[k];
+    m.mod=a.mod||a.added||Date.now();
     await tx(V,['meta','data'],(M,D)=>{M.put(m);if(f.x.ocr){const r=D.get(m.id+':ocr');r.onsuccess=()=>{if(!r.result)D.put(f.x.ocr,m.id+':ocr')}}});return m.id}
   const buf=await f.x.get(), id=Date.now().toString(36)+Math.random().toString(36).slice(2,7), m={id,...a,size:a.size||buf.byteLength,added:a.added||Date.now(),opened:a.mod||a.added||Date.now(),done:a.done||0,mod:a.mod||a.added||Date.now()};
   await tx(V,['meta','data'],(M,D)=>{M.put(m);D.put(buf,id);if(f.x.ocr)D.put(f.x.ocr,id+':ocr')});Datos.olvidaBorrado([`d:${m.name}|${m.size}`]);return id;

@@ -471,3 +471,30 @@ def test_digitales_en_lista_e_inicio_desde_el_lector(ctx, web):
     p = ctx.new_page(); p.goto(web + "digital/"); p.set_input_files("#pick", dict(name="Cuento.txt", mimeType="text/plain", buffer=("Érase una vez un texto de prueba. " * 200).encode())); p.click("[data-r=close]")
     p.click("[data-a=lista]"); assert p.locator(".lineas .file").count() == 1; p.reload(); p.wait_for_selector(".lineas .file"); p.click(".lineas .go"); p.wait_for_selector("[data-r=look]")
     p.click("[data-r=look]"); p.click(".rsheet [data-r=home]"); p.wait_for_selector("#addBtn"); assert "digital" not in p.url
+
+
+def img(color, n="f.png", t=(300, 450)):
+    import io; from PIL import Image
+    b = io.BytesIO(); Image.new("RGB", t, color).save(b, "PNG"); return dict(name=n, mimeType="image/png", buffer=b.getvalue())
+
+
+def test_cambiar_la_foto_y_que_llegue_al_otro(ctx, nav, web, tmp_path):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="X", sinopsis="s", added=1)])
+    px = "async()=>{const b=await fotoDe('b-1');if(!b)return null;const i=await createImageBitmap(b),c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(i,0,0,1,1);return [...g.getImageData(0,0,1,1).data].map(x=>x>128?1:0).slice(0,3).join('')}"
+    p.click("[data-abre=b-1]"); p.set_input_files("#fTapa", img("red")); p.wait_for_selector("text=Portada cambiada"); assert p.evaluate(px) == "100" and p.is_visible("text=Cambiar foto")
+    f = exporta(p, web, tmp_path / "a.zip"); c = nav.new_context(accept_downloads=True); q = abre(c, web); importa(q, f, web); va(q); q.goto(web); assert q.evaluate(px) == "100"
+    p.goto(web); p.click("[data-abre=b-1]"); p.set_input_files("#fTapa", img("blue")); p.wait_for_function("books[0].fotoEl>0"); p.wait_for_selector("text=Portada cambiada"); assert p.evaluate(px) == "001"
+    p.click("#tostada button"); p.wait_for_timeout(400); assert p.evaluate(px) == "100"; p.set_input_files("#fTapa", img("blue")); p.wait_for_selector("text=Portada cambiada"); p.wait_for_timeout(200)
+    p.set_input_files("#fTapa", dict(name="x.jpg", mimeType="image/jpeg", buffer=b"no")); p.wait_for_selector("text=No se ha podido leer"); assert p.evaluate(px) == "001"
+    f = exporta(p, web, tmp_path / "b.zip"); importa(q, f, web); va(q); q.goto(web); assert q.evaluate(px) == "001"; c.close()
+
+
+def test_cambiar_la_portada_de_un_digital(ctx, nav, web, tmp_path):
+    p = ctx.new_page(); p.goto(web + "digital/"); p.set_input_files("#pick", dict(name="Cuento.txt", mimeType="text/plain", buffer=b"Hola mundo. " * 99)); p.click("[data-r=close]")
+    f0 = exporta(p, web, tmp_path / "a.zip"); c = nav.new_context(accept_downloads=True); q = c.new_page(); importa(q, f0, web); va(q)
+    p.goto(web + "digital/"); p.click("[data-a=menu]"); assert not p.locator("[data-a=tapa0]").count()
+    with p.expect_file_chooser() as e: p.click("[data-a=tapa]")
+    e.value.set_files(img("red")); p.wait_for_selector("text=Portada cambiada"); assert p.locator(".file .cover img").count() == 1; p.reload(); p.wait_for_selector(".file .cover img")
+    f = exporta(p, web, tmp_path / "b.zip"); importa(q, f, web); va(q); q.goto(web + "digital/"); q.wait_for_selector(".file .cover img")
+    p.goto(web + "digital/"); p.click("[data-a=menu]"); p.click("[data-a=tapa0]"); p.wait_for_selector("text=Vuelve a tener"); p.click("[data-a=menu]"); assert not p.locator("[data-a=tapa0]").count(); p.keyboard.press("Escape"); assert p.locator(".file .cover img").count() == 0
+    importa(q, exporta(p, web, tmp_path / "c.zip"), web); va(q); q.goto(web + "digital/"); q.wait_for_selector(".file"); assert q.locator(".file .cover img").count() == 0; c.close()
