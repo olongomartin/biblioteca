@@ -297,3 +297,19 @@ def test_buscadores(ctx, web):
     d = p.evaluate("consulta('9788408315179')"); assert (d["titulo"], d["autor"], d["anio"], d["paginas"]) == ("T", "Ana Ruiz", "2020", 100)
     for u in ("openlibrary.org", "inventaire.io", "es.wikipedia.org"): ctx.route(f"https://{u}/**", lambda r: r.abort())
     assert p.evaluate("consulta('9788408315179')") == {"error": 1}
+
+
+def test_clave_de_google_y_completar(ctx, web, tmp_path):
+    H = {"Access-Control-Allow-Origin": "*"}; pedidas = []
+    def g(r):
+        pedidas.append(r.request.url)
+        if "key=buena" not in r.request.url: return r.fulfill(status=400, json=dict(error=dict(message="API key not valid", details=[dict(reason="API_KEY_INVALID")])), headers=H)
+        i = "9788408315179" if "9788408315179" in r.request.url else "0"
+        r.fulfill(json=dict(items=[dict(volumeInfo=dict(title="Lo que oculta la tierra", authors=["Leticia Sierra"], description="<p>Una <b>novela</b>.</p>", industryIdentifiers=[dict(identifier=i)]))]), headers=H)
+    ctx.route("https://www.googleapis.com/**", g)
+    p = abre(ctx, web, VIEJOS + [dict(id="b-9", titulo="Libro 9788408315179", isbn="9788408315179", notas="mía", added=3)])
+    p.evaluate("consulta('9788408315179')"); assert not pedidas          # sin clave no se molesta a Google
+    p.click("#menuBtn"); p.click("[data-hacer=fuentes]"); p.fill("#kG", "mala"); p.click("#kVa"); p.wait_for_selector("text=no reconoce esa clave"); assert not p.evaluate("P.google||''")
+    p.fill("#kG", "buena"); p.click("#kVa"); p.wait_for_selector("text=Funciona."); p.click("#kC"); p.wait_for_selector("#kCN:has-text('completado')")
+    b = next(x for x in p.evaluate("books") if x["id"] == "b-9"); assert (b["titulo"], b["autor"], b["sinopsis"], b["notas"]) == ("Lo que oculta la tierra", "Leticia Sierra", "Una novela.", "mía")
+    f = exporta(p, web, tmp_path / "c.zip"); assert all(b"buena" not in zipfile.ZipFile(f).read(n) for n in zipfile.ZipFile(f).namelist())
