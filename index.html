@@ -65,7 +65,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='3.1.1';
+const VERSION='3.2';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -91,7 +91,7 @@ const fotoDe=id=>db?pide(db.transaction('fotos').objectStore('fotos').get(id)):P
 async function guarda(cambios){
   if(!Array.isArray(cambios))cambios=[cambios];
   /* mod dice qué versión es más nueva al juntar dispositivos. Lo importado conserva la suya */
-  cambios.forEach(c=>{c.libro={...c.libro,mod:c.mod||Date.now()}});Datos.olvidaBorrado(cambios.map(c=>'p:'+c.libro.id));
+  cambios.forEach(c=>{c.libro={...c.libro,mod:c.mod||Date.now()}});Datos.olvidaBorrado(cambios.flatMap(c=>['p:'+c.libro.id,'c:'+clave(c.libro)]));
   await escribe((L,F)=>cambios.forEach(({libro,foto})=>{L.put(libro);if(foto)F.put(foto,libro.id);else if(foto===null)F.delete(libro.id)}));
   cambios.forEach(({libro,foto})=>{
     if(foto!==undefined){olvidaURL(libro.id);if(!db){foto?memFotos.set(libro.id,foto):memFotos.delete(libro.id)}}
@@ -104,7 +104,7 @@ async function borra(ids,todo){
   for(const b of books.filter(x=>s.has(x.id)))fuera.push({libro:b,foto:b.foto?await fotoDe(b.id):undefined});
   await escribe((L,F)=>ids.forEach(i=>{L.delete(i);F.delete(i)}));
   ids.forEach(i=>{olvidaURL(i);memFotos.delete(i)});
-  books=books.filter(x=>!s.has(x.id));if(!todo)Datos.anotaBorrado(ids.map(i=>'p:'+i));pref({cambios:(P.cambios||0)+ids.length});
+  books=books.filter(x=>!s.has(x.id));if(!todo)Datos.anotaBorrado(fuera.flatMap(x=>['p:'+x.libro.id,'c:'+clave(x.libro)]));pref({cambios:(P.cambios||0)+ids.length});
   return fuera;
 }
 let errorGuardar='';
@@ -279,7 +279,8 @@ function anade(){
     <label class="opcion">${I('M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6h14v-6')}<span><b>Subir ficheros</b><small>PDF, EPUB, Word, PowerPoint, texto o imágenes</small></span><input type="file" id="fSube" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label>
     <h3 style="margin:18px 0 8px">Muchos a la vez</h3>
     <button class="opcion" data-hacer="serie">${I('M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M12 8v8M8 12h8')}<span><b>Varios códigos de barras</b><small>Con la cámara, uno tras otro, o con fotos</small></span></button>
-    <button class="opcion" data-hacer="lote">${I('M4 7h3l2-3h6l2 3h3v13H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z')}<span><b>Con fotos y una IA</b><small>Portadas o estanterías enteras. Salen los datos y la portada</small></span></button></div>`);
+    <button class="opcion" data-hacer="plantilla">${I('M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6')}<span><b>Con una plantilla para tu IA</b><small>Tu IA recibe las fotos y te devuelve un archivo para importar</small></span></button>
+    <button class="opcion" data-hacer="lote">${I('M4 7h3l2-3h6l2 3h3v13H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z')}<span><b>Con fotos elegidas aquí</b><small>La app las prepara y tú pegas la respuesta de tu IA. También estanterías enteras</small></span></button></div>`);
   $('#fSube').onchange=e=>{const fs=[...e.target.files];if(fs.length)sube(fs).catch(()=>di('No se han podido guardar. Puede que falte espacio.'))};
 }
 const campo=(k,n,v,a='')=>`<div class="campo"><label for="f_${k}">${n}</label><input id="f_${k}" name="${k}" value="${esc(v)}" ${a}></div>`;
@@ -477,8 +478,7 @@ async function mete(l){
     const s=separa(r),libro=s.libro;let foto=s.foto;if(r.blob){foto=r.blob;libro.foto=true}if(!r.added)libro.added=libro.mod=t--;
     const i=isbn13(libro.isbn),y=ids.get(libro.id)||(i&&ver.get(i))||ver.get(clave(libro));
     if(y){
-      const o={...y};let c=false,f;
-      for(const k of Object.keys(libro)){if(['id','added','estado','foto','portada','prestado','prestadoEl','idioma','mod','digital'].includes(k))continue;const va=Array.isArray(o[k])?!o[k].length:!o[k];const vb=Array.isArray(libro[k])?libro[k].length:libro[k];if(va&&vb){o[k]=libro[k];c=true}}
+      const q=Datos.completa(y,libro),o=q.l;let c=q.cambia,f;
       if(!o.foto&&!o.portada){if(foto){f=foto;o.foto=true;c=true}else if(libro.portada){o.portada=libro.portada;c=true}}
       const an=cambios.get(y.id);
       if(c){cambios.set(y.id,{libro:o,foto:f||(an&&an.foto)});ids.set(o.id,o);ver.set(clave(o),o);if(i)ver.set(i,o);if(!an)comp++}else igual++;
@@ -516,17 +516,23 @@ function guia(){
   const como=INSTALADA?'':`<h3>Ponla como una app</h3>${IOS?'<p>En Safari, pulsa <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>. Hazlo antes de meter libros y entra siempre desde ese icono: el iPhone guarda los del icono y los de Safari por separado.</p>':ANDROID?'<p>En Chrome, pulsa <b>⋮</b> y luego <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.</p>':'<p>En Chrome o Edge, pulsa el icono de instalar de la barra de direcciones. En Safari, guárdala en Favoritos.</p>'}${instalar?'<p><button class="btn" id="bInst">Instalar ahora</button></p>':''}`;
   hoja(cab('Cómo usar tu biblioteca','')+`<div class="hoja-b guia">${como}
     <h3>Añadir un libro</h3><ol><li>Pulsa el botón del <b>código de barras</b>, junto al buscador.</li><li>Enfoca el código de la contraportada.</li><li>Repasa los datos y pulsa <b>Guardar</b>.</li></ol><p>Si el libro no tiene código, pulsa <b>Añadir</b> y escríbelo a mano.</p>
-    <h3>Fotos con el móvil, biblioteca en el ordenador</h3><p>Es lo más cómodo si usas la app en el ordenador. El móvil solo hace de cámara, así que no hace falta abrir la app en él.</p><ol>
+    <h3>Fotos con el móvil, biblioteca en el ordenador</h3><p>El móvil solo hace de cámara: no hace falta abrir la app en él. Hay dos maneras.</p>
+    <p><b>Con Claude en los dos sitios.</b> Lo más cómodo si entras con la misma cuenta en el móvil y en el ordenador:</p><ol>
+    <li><b>Ordenador:</b> en la app, <b>Añadir</b>, <b>Con una plantilla para tu IA</b>. Descárgala y súbela a un chat nuevo de claude.ai con el mensaje que te copia.</li>
+    <li><b>Móvil:</b> abre ese mismo chat en la app de Claude y ve mandando fotos de las portadas, unas 10 cada vez.</li>
+    <li><b>Ordenador:</b> descarga del chat el archivo que te prepara.</li>
+    <li><b>Ordenador:</b> en la app, <b>⋯</b>, <b>Importar y exportar</b>, <b>Abrir una copia</b>, y elige los archivos. Los repetidos los detecta la app.</li></ol>
+    <p><b>Pasando las fotos al ordenador.</b> Mejor si casi todos tienen código de barras:</p><ol>
     <li><b>Móvil:</b> haz una foto por libro. Si tiene código de barras, al código, de cerca. Si no, a la portada.</li>
     <li><b>Móvil:</b> pásalas al ordenador. Lo más fácil es mandártelas a ti mismo por WhatsApp o por correo.</li>
     <li><b>Ordenador:</b> descárgalas en dos carpetas, una de códigos y otra de portadas.</li>
     <li><b>Ordenador, los códigos:</b> <b>Añadir</b>, <b>Varios códigos de barras</b>, <b>Elegir fotos</b>, y selecciona todas.</li>
-    <li><b>Ordenador, las portadas:</b> <b>Añadir</b>, <b>Con fotos y una IA</b>, y sigue los tres pasos.</li></ol><p>La app del móvil y la del ordenador no se pasan los libros solas. Si alguna vez añades libros en el móvil, llévalos con una copia: <b>Importar y exportar</b>.</p>
+    <li><b>Ordenador, las portadas:</b> <b>Añadir</b>, <b>Con fotos elegidas aquí</b>, y sigue los tres pasos.</li></ol><p>La app del móvil y la del ordenador no se pasan los libros solas. Si alguna vez añades libros en el móvil, llévalos con una copia: <b>Importar y exportar</b>.</p>
     <h3>Saber si ya lo tienes</h3><p>En la librería, escanea el libro o escribe el título en el buscador. Si ya es tuyo, te lo dice.</p>
     <h3>Marcar lo que lees</h3><p>Toca la etiqueta de color del libro y va cambiando:</p><p><span class="punto porleer"></span>por leer, <span class="punto leyendo"></span>leyendo, <span class="punto leido"></span>leído.</p>
     <h3>Prestar un libro</h3><p>Ábrelo, escribe a quién se lo dejas y pulsa <b>Prestar</b>. Arriba aparecerá <b>Prestados</b> con todos los que tienes fuera.</p>
     <h3>PDF, EPUB y otros ficheros</h3><p>Están en <b>Digitales</b>. Súbelos desde <b>Añadir</b> y léelos aquí mismo. Si tienes un libro en papel y también su fichero, ábrelo y pulsa <b>Subir su PDF o EPUB</b>: quedan unidos.</p>
-    <h3>Muchos libros de golpe</h3><p>En <b>Añadir</b> tienes dos formas rápidas:</p><ol><li><b>Varios códigos de barras</b>, sin abrir cada libro: con la cámara o con fotos de las contraportadas.</li><li><b>Con fotos y una IA</b>, para libros sin código o estanterías enteras. Eliges las fotos, copias las instrucciones, se lo pasas todo a ChatGPT, Claude o la que uses, y pegas su respuesta. Cada portada se coloca en su libro.</li></ol>
+    <h3>Muchos libros de golpe</h3><p>En <b>Añadir</b> tienes tres formas rápidas:</p><ol><li><b>Varios códigos de barras</b>, sin abrir cada libro: con la cámara o con fotos de las contraportadas.</li><li><b>Con una plantilla para tu IA</b>: se la das una vez, le vas mandando fotos y te devuelve archivos para importar.</li><li><b>Con fotos elegidas aquí</b>, para libros sin código o estanterías enteras. Eliges las fotos, copias las instrucciones, se lo pasas todo a ChatGPT, Claude o la que uses, y pegas su respuesta. Cada portada se coloca en su libro.</li></ol>
     <h3>Copias y otros dispositivos</h3><p>Todo vive solo en este dispositivo. En <b>⋯</b>, <b>Importar y exportar</b>, guardas una copia con todo o con lo que elijas. Ábrela en tu otro móvil u ordenador y se juntará con lo que haya allí: de cada libro queda la versión más reciente y no se borra nada.</p>
     <h3>Sin conexión</h3><p>Después de abrirla una vez con internet, funciona también sin él. Solo necesita conexión para buscar los datos de un libro nuevo.</p>
     <p class="nota">Versión ${VERSION}</p></div><div class="hoja-p"><button class="btn pri fin" data-hacer="cierra">Entendido</button></div>`);
@@ -549,7 +555,7 @@ function menu(si){
   m.innerHTML=`<button data-hacer="guia">Guía</button><button data-hacer="copia">Importar y exportar</button><hr>
   <button data-hacer="tema">Aspecto <span>${{claro:'Claro',oscuro:'Oscuro'}[P.tema]||'Automático'}</span></button><button data-hacer="letra">Letra <span>${P.letra==='grande'?'Grande':'Normal'}</span></button><button data-hacer="comparte">Compartir la app</button><hr><button data-hacer="vacia" style="color:var(--rojo)">Vaciar los libros en papel</button>`;
 }
-const HACER={serie:()=>Lote.serie(),lote:()=>Lote.abre(),cierra,guia,importa,copia:()=>{location.href='copia.html'},comparte,vacia,escanea:()=>escanea(),nuevo:()=>edita(null),
+const HACER={plantilla:()=>{location.href='copia.html?plantilla'},serie:()=>Lote.serie(),lote:()=>Lote.abre(),cierra,guia,importa,copia:()=>{location.href='copia.html'},comparte,vacia,escanea:()=>escanea(),nuevo:()=>edita(null),
   nuevoBusca:()=>{const q=busca.trim(),i=isbn13(q);edita(null,i?{isbn:i}:{titulo:q})},
   limpia:()=>{busca='';$('#q').value='';estado='';generos.clear();pinta()},
   luego:()=>{pref({luego:Date.now()+3*DIA});pintaAvisos()},

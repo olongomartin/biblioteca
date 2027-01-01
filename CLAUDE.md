@@ -8,6 +8,9 @@
 - **Copias, lo más importante (Oscar, 01/01/2027):** siempre tienen que entrar el JSON de la versión 1 (lista con la portada incrustada; hay gente usándola), los zip del visor antiguo y los de ahora. Hay una prueba de cada uno: no las quites.
 - Al importar no se borra nada. Se enseña antes qué trae. Gana `mod`, la fecha del último cambio; lo eliminado aquí sale sin marcar.
 - Un documento se reconoce por nombre y tamaño; un libro, por `id`, luego ISBN, luego título y autor.
+- **Al importar, los repetidos** (`junta()` y `compara()` en `copia.js`): primero se unen los que se repiten entre los archivos abiertos y luego se comparan con lo que hay. Lo que viene de una IA no trae fecha: solo añade libros o rellena huecos, nunca pisa. Un parecido dudoso sale sin marcar. Dos ejemplares con `id` distinto en una misma copia se respetan.
+- **Incremental o total:** por defecto, incremental. Total (deja el dispositivo igual que la copia y borra lo que sobra) solo se ofrece con una copia completa (`todo`) o con el JSON de la versión 1; borra al final y solo si lo demás ha entrado bien.
+- **Plantilla para la IA** (`creaPlantilla()`): si cambias los campos de un libro, cambia también su `formato`.
 - **IA sin conexión directa:** `lote.js` prepara láminas numeradas e instrucciones, y casa la respuesta pegada por el campo `foto`. La app no llama a ninguna IA ni lleva claves.
 - `biblioteca_v1` (localStorage) es la versión 1: se lee una vez y no se borra.
 - El dominio `olongomartin.github.io` se comparte con otras apps: claves y cachés nuevas empiezan por `biblioteca`.

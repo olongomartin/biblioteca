@@ -44,7 +44,14 @@ function separa(r){
   if(/^data:/i.test(libro.portada)){try{foto=deDataURL(libro.portada);libro.foto=true}catch(e){}libro.portada=''}
   return {libro,foto};
 }
-const clave=b=>llano(b.titulo).replace(/[^a-z0-9]+/g,' ').trim()+'|'+llano(b.autor).replace(/[^a-z0-9]+/g,' ').trim();
+const pal=s=>llano(s).replace(/[^a-z0-9]+/g,' ').trim();
+/* «García Márquez, Gabriel» y «Gabriel García Márquez» son el mismo */
+const clave=b=>pal(b.titulo)+'|'+pal(b.autor).split(' ').sort().join(' ');
+/* Parecidos: mismo título sin subtítulo y algún apellido en común (o sin autor). Se avisa, no se decide */
+const raiz=t=>pal(String(t).split(/[:(.\/]| - /)[0])||pal(t);
+function parecido(a,b){if(raiz(a.titulo).length<3||raiz(a.titulo)!==raiz(b.titulo))return false;const x=pal(a.autor).split(' ').filter(w=>w.length>3),y=new Set(pal(b.autor).split(' '));return !x.length||!pal(b.autor)||x.some(w=>y.has(w))}
+/* Rellena solo lo que está en blanco. No toca estado, préstamo ni valoración puestos */
+function completa(m,n){const l={...m};let cambia=false;for(const k of['autor','editorial','coleccion','anio','paginas','idioma','generos','temas','sinopsis','valoracion','ubicacion','isbn','color','notas','digital']){const v=x=>Array.isArray(x)?x.length>0:!!x;if(!v(l[k])&&v(n[k])){l[k]=n[k];cambia=true}}return {l,cambia}}
 /* ISBN: todo a 13 cifras, comprobando la cifra de control */
 function isbn13(s){
   s=String(s||'').toUpperCase().replace(/[^0-9X]/g,'');
@@ -93,5 +100,5 @@ function aspecto(){const p=prefs(),o=p.tema==='oscuro'||(p.tema!=='claro'&&match
 aspecto();try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',aspecto)}catch(e){}
 /* Al volver atrás, el navegador puede enseñar la página como estaba: se recarga para ver los datos de ahora */
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-return {ESTADOS,uid,llano,plural,abrePapel,abreVisor,pide,tx,lee,todos,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON,mismo,tituloDe,ficheroDe,prefs,pref,borrados,anotaBorrado,olvidaBorrado,copiaVisor,anotaCopia,deja,recoge,hoy,entrega,aspecto};
+return {ESTADOS,uid,llano,plural,abrePapel,abreVisor,pide,tx,lee,todos,SEGURA,lista,num,normaliza,separa,clave,parecido,completa,isbn13,leeJSON,mismo,tituloDe,ficheroDe,prefs,pref,borrados,anotaBorrado,olvidaBorrado,copiaVisor,anotaCopia,deja,recoge,hoy,entrega,aspecto};
 })();

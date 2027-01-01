@@ -204,3 +204,72 @@ def test_ordenador_con_fotos_del_movil(nav, web, tmp_path):
     for i, k in enumerate(["9788420414072", "9780306406157"]): im = ean(k, 4); l.append(str(tmp_path / f"IMG-{i}.jpg")); im.save(l[-1], quality=60)
     h = tmp_path / "IMG_9.heic"; h.write_bytes(b"no"); p.click("#addBtn"); p.click("[data-hacer=serie]"); assert not p.is_visible("#visor")
     p.set_input_files("#fSerie", l + [str(h)]); p.wait_for_selector("text=IMG_9.heic"); assert "WhatsApp" in p.inner_text("#nCam") and p.inner_text("#sGuarda") == "Guardar 2"; c.close()
+
+
+def json_ia(ruta, *libros):
+    ruta.write_text(json.dumps(dict(formato="biblioteca-lote", version=1, libros=list(libros)), ensure_ascii=False), "utf-8"); return str(ruta)
+
+
+def test_plantilla_para_la_ia(ctx, web, tmp_path):
+    p = abre(ctx, web, VIEJOS); p.click("#addBtn"); p.click("[data-hacer=plantilla]"); p.wait_for_selector("#pBaja")
+    with p.expect_download() as d: p.click("#pBaja")
+    j = json.loads(open(d.value.path(), encoding="utf-8").read()); assert d.value.suggested_filename.startswith("plantilla-biblioteca-") and len(j["instrucciones"]) > 8
+    assert dict(titulo="Nemo", autor="Gonzalo Hidalgo Bayal", isbn="9788490662090") in j["ya_tengo"]
+    f = tmp_path / "x.json"; f.write_text(json.dumps(j), "utf-8"); p.set_input_files("#abre", str(f)); p.wait_for_selector("text=Eso es la plantilla")
+    f.write_text('{"libros":[{"titulo":"Na', "utf-8"); p.set_input_files("#abre", str(f)); p.wait_for_selector("text=puede estar cortado"); assert len(datos(p)["libros"]) == 2
+
+
+def test_la_ia_no_pisa_ni_repite(ctx, web, tmp_path):
+    p = abre(ctx, web, [VIEJOS[0], {**VIEJOS[1], "valoracion": 5, "notas": "de la abuela"}]); p.evaluate("consulta")
+    a = json_ia(tmp_path / "libros-1.json", dict(titulo="CIEN ANOS DE SOLEDAD", autor="García Márquez, Gabriel", editorial="Cátedra", sinopsis="Macondo", portada=PNG), dict(titulo="Nada", autor="Carmen Laforet", portada="data:image/jpeg;base64,aW52ZW50YWRv"),
+                dict(titulo="Nemo: una novela", autor="G. Hidalgo"), dict(titulo="Patria", autor="Fernando Aramburu", isbn=""))
+    b = json_ia(tmp_path / "libros-total.json", dict(titulo="Nada", autor="Carmen Laforet", editorial="Destino"), dict(titulo="Patria", autor="Aramburu, Fernando", portada=PNG))
+    importa(p, [a, b], web); assert p.is_visible("text=2 repetidos") and p.is_visible("text=Completan lo que te falta") and p.is_visible("text=Tienes «Nemo»"); assert p.inner_text("#va") == "Importar 3" and not p.locator("#mTot").count(); va(p)
+    L = {x["titulo"]: x for x in datos(p)["libros"]}; assert len(L) == 4
+    c = L["Cien años de soledad"]; assert (c["editorial"], c["valoracion"], c["estado"], c["foto"], c["id"]) == ("Cátedra", 5, "leido", True, "b-1") and c["autor"] == "Gabriel García Márquez"
+    assert L["Nada"]["editorial"] == "Destino" and not L["Nada"]["foto"] and L["Patria"]["foto"]
+    importa(p, [a, b], web); assert p.is_disabled("#va")          # otra vez los mismos: nada que hacer
+    p.goto(web); p.click("h3 button:has-text('Patria')"); p.click("#edita"); p.click("#bBorra"); p.wait_for_function("books.length==3")
+    importa(p, b, web); assert p.is_visible("text=Los eliminaste aquí") and p.is_disabled("#va")
+
+
+def test_copias_que_se_solapan(ctx, nav, web, fich, tmp_path):
+    p = abre(ctx, web, VIEJOS); sube(p, web, fich); f1 = exporta(p, web, tmp_path / "1.zip")
+    p.goto(web); p.click("[data-cicla=seed-nemo]"); p.wait_for_selector("[data-cicla=seed-nemo].leido"); f2 = exporta(p, web, tmp_path / "2.zip")
+    for orden in ([f1, f2], [f2, f1]):
+        c, q = otro(nav, web); importa(q, orden); assert q.inner_text("#va") == "Importar 4"; va(q); d = datos(q)
+        assert len(d["libros"]) == 2 and len(d["docs"]) == 2 and next(x for x in d["libros"] if x["id"] == "seed-nemo")["estado"] == "leido"; c.close()
+
+
+def test_dos_ejemplares_se_respetan(nav, web, tmp_path):
+    f = tmp_path / "v1.json"; f.write_text(json.dumps([dict(id="b-a1", titulo="Nada", autor="C", added=5), dict(id="b-a2", titulo="Nada", autor="C", added=6)]))
+    c, q = otro(nav, web); importa(q, str(f)); assert q.inner_text("#va") == "Importar 2"; va(q); importa(q, str(f), web); assert q.is_disabled("#va") and len(datos(q)["libros"]) == 2; c.close()
+
+
+def test_total_deja_igual_que_la_copia(ctx, nav, web, fich, tmp_path):
+    p = abre(ctx, web, VIEJOS); sube(p, web, fich[:1]); f = exporta(p, web, tmp_path / "c.zip")
+    c, q = otro(nav, web); q.on("dialog", lambda d: d.accept()); importa(q, json_ia(tmp_path / "x.json", dict(titulo="Sobra", autor="Z"), dict(titulo="Nemo", autor="Gonzalo Hidalgo Bayal", notas="local"))); va(q); sube(q, web, fich[1:])
+    importa(q, f, web); q.click("#mTot"); assert q.is_visible("text=Se eliminan, porque no están")
+    q.click("#antes"); q.wait_for_selector("#antes:has-text('Guardar'):not([disabled])")
+    with q.expect_download() as d: q.click("#antes")
+    d.value.save_as(tmp_path / "antes.zip"); va(q); d = datos(q)
+    assert sorted(x["titulo"] for x in d["libros"]) == ["Cien años de soledad", "Nemo"] and [x["ext"] for x in d["docs"]] == ["pdf"] and not any(x["notas"] for x in d["libros"])
+    importa(q, str(tmp_path / "antes.zip"), web); q.click("#mTot"); va(q); assert sorted(x["titulo"] for x in datos(q)["libros"]) == ["Nemo", "Sobra"]
+    u = exporta(q, web, tmp_path / "u.zip", ["Sobra"]); importa(q, u, web); assert not q.locator("#mTot").count(); c.close()          # una copia parcial no puede borrar
+
+
+def test_total_no_borra_si_algo_falla(ctx, nav, web, tmp_path):
+    p = abre(ctx, web, VIEJOS); f = exporta(p, web, tmp_path / "c.zip")
+    c, q = otro(nav, web); q.on("dialog", lambda d: d.accept()); importa(q, json_ia(tmp_path / "x.json", dict(titulo="Mío", autor="Z"))); va(q); importa(q, f, web); q.click("#mTot")
+    q.evaluate("()=>{const o=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...a){if(a[0].titulo==='Nemo')throw new DOMException('x','QuotaExceededError');return o.apply(this,a)}}"); va(q)
+    assert "Mío" in [x["titulo"] for x in datos(q)["libros"]]; c.close()
+
+
+def test_solo_los_cambios(ctx, nav, web, fich, tmp_path):
+    p = abre(ctx, web, VIEJOS); sube(p, web, fich[:1]); f = exporta(p, web, tmp_path / "c.zip"); c, q = otro(nav, web); importa(q, f); va(q)
+    p.goto(web); p.click("[data-cicla=b-1]"); p.wait_for_selector("[data-cicla=b-1].porleer"); sube(p, web, fich[1:])
+    p.goto(web + "copia.html"); p.click("#xCambios"); p.wait_for_selector("text=Comprobada")
+    with p.expect_download() as d: p.click("#guarda")
+    d.value.save_as(tmp_path / "i.zip"); assert "cambios" in d.value.suggested_filename
+    importa(q, str(tmp_path / "i.zip"), web); assert q.inner_text("#va") == "Importar 2"; va(q); d = datos(q)
+    assert len(d["docs"]) == 2 and next(x for x in d["libros"] if x["id"] == "b-1")["estado"] == "porleer"; c.close()
