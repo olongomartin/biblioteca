@@ -181,3 +181,9 @@ header img{width:3.1rem;height:3.1rem;border-radius:11px;flex:none}
 .cop>h3{font-size:1.12rem;margin:20px 0 4px}.cop>h3+p{margin:0 0 10px;color:var(--tinta2);max-width:62ch}
 .cop>p.nota{margin:8px 0 14px}
 .sub{font-size:1.1rem;margin:16px 0 8px}.sub:first-child{margin-top:0}
+.gui{max-width:760px;line-height:1.6}.gui section{scroll-margin-top:12px;padding-top:10px}.gui h2{font-size:1.6rem;margin:30px 0 8px}.gui h3{font-size:1.15rem;margin:22px 0 4px}.gui p{max-width:66ch;margin:0 0 12px;color:var(--tinta)}.gui ol,.gui ul{padding-left:24px;margin:0 0 14px}.gui li{margin-bottom:7px;max-width:64ch}.gui li ul{margin-top:7px}.gui a{color:var(--laton)}
+.indice{display:flex;flex-wrap:wrap;gap:0 18px;border-bottom:1px solid var(--linea);padding-bottom:6px}.indice a{display:inline-flex;align-items:center;min-height:2.75rem}
+.tabla{width:100%;border-collapse:collapse;margin:6px 0 16px}.tabla th{text-align:left;font-weight:600;color:var(--tinta2);border-bottom:2px solid var(--linea);padding:6px 14px 6px 0}.tabla td{vertical-align:top;border-bottom:1px solid var(--linea);padding:9px 14px 9px 0;width:50%;overflow-wrap:anywhere}.tabla td:first-child{width:42%}
+.dosdis{display:flex;align-items:center;justify-content:center;margin:10px 0 18px;gap:10px}.dosdis>div:not(.via){flex:0 1 11rem;background:var(--ficha);border:1px solid var(--linea);border-radius:10px;padding:16px 8px;text-align:center}.dosdis b,.dosdis div>span{display:block}.dosdis span{color:var(--tinta2);font-size:.9rem}
+.via{flex:0 1 7rem;text-align:center}.via i{display:block;height:0;border-top:2px solid var(--laton);margin:4px 8px;position:relative}.via i::before,.via i::after{content:"";position:absolute;top:-6px;border:5px solid transparent}.via i::before{left:-8px;border-right-color:var(--laton)}.via i::after{right:-8px;border-left-color:var(--laton)}
+.dud{display:block}.dud dt{color:var(--tinta);font-weight:600;margin-top:12px}.dud dd{max-width:66ch}

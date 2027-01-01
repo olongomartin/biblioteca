@@ -65,7 +65,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='4.0';
+const VERSION='4.1';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -177,7 +177,7 @@ function pintaLista(){
   const l=filtra(), L=$('#lista'), filtrado=busca.trim()||estado||generos.size;
   $('#cuantos').innerHTML=filtrado&&books.length?`${plural(l.length,'resultado','resultados')} <button class="chip" data-hacer="limpia">Quitar filtros</button>`:'';
   $('#cuantos').hidden=!filtrado;
-  if(!books.length)L.innerHTML=`<div class="vacio"><h2>Tu estantería está vacía</h2><p>Añade tu primer libro con el código de barras o a mano. Si ya tenías una copia de tu biblioteca, recupérala.</p><div><button class="btn pri" data-hacer="escanea">Escanear un libro</button><button class="btn" data-hacer="nuevo">Escribirlo a mano</button><button class="btn" data-hacer="copia">Recuperar una copia</button></div></div>`;
+  if(!books.length)L.innerHTML=`<div class="vacio"><h2>Tu estantería está vacía</h2><p>Añade tu primer libro con el código de barras o a mano. Si ya tenías una copia de tu biblioteca, recupérala.</p><div><button class="btn pri" data-hacer="escanea">Escanear un libro</button><button class="btn" data-hacer="nuevo">Escribirlo a mano</button><button class="btn" data-hacer="copia">Recuperar una copia</button><button class="btn" data-hacer="guia">Ver la guía</button></div></div>`;
   else if(!l.length){const q=busca.trim();L.innerHTML=`<div class="vacio"><h2>${q?`No hay ningún libro con «${esc(q)}»`:'Ningún libro con esos filtros'}</h2><div>${q?'<button class="btn pri" data-hacer="nuevoBusca">Añadirlo</button>':''}<button class="btn" data-hacer="limpia">Quitar filtros</button></div></div>`}
   else if(vista==='cards')L.innerHTML='<ul class="fichas">'+l.map(b=>`<li class="ficha">${tapa(b)}<h3><button data-abre="${esc(b.id)}">${esc(b.titulo)}</button></h3><p>${esc(b.autor)}</p>
     <div class="pie"><button class="est ${b.estado}" data-cicla="${esc(b.id)}" aria-label="Estado: ${ESTADOS[b.estado]}. Tocar para cambiar">${ESTADOS[b.estado]}</button>${b.prestado?`<span>Lo tiene ${esc(b.prestado)}</span>`:b.valoracion?`<span aria-label="${b.valoracion} de 5">${'★'.repeat(b.valoracion)}</span>`:''}</div></li>`).join('')+'</ul>';
@@ -544,25 +544,6 @@ async function vacia(){
   const f=await borra(books.map(b=>b.id),true);pinta();di('Biblioteca vaciada','Deshacer',async()=>{await guarda(f);pinta()});
 }
 
-/* ============ guía ============ */
-let instalar=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalar=e});
-const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1), ANDROID=/Android/.test(navigator.userAgent);
-const INSTALADA=matchMedia('(display-mode:standalone)').matches||navigator.standalone;
-function guia(){
-  const como=INSTALADA?'':`<h3>Ponla como una app</h3>${IOS?'<p>En Safari, pulsa <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>. Hazlo antes de meter libros y entra siempre desde ese icono: el iPhone guarda los del icono y los de Safari por separado.</p>':ANDROID?'<p>En Chrome, pulsa <b>⋮</b> y luego <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.</p>':'<p>En Chrome o Edge, pulsa el icono de instalar de la barra de direcciones. En Safari, guárdala en Favoritos.</p>'}${instalar?'<p><button class="btn" id="bInst">Instalar ahora</button></p>':''}`;
-  hoja(cab('Cómo usar tu biblioteca','')+`<div class="hoja-b guia">${como}
-    <h3>Añadir libros en papel</h3><p>Pulsa <b>Añadir</b> y elige:</p><ol><li><b>Escanear códigos de barras.</b> Lo más rápido. Pasas uno tras otro y guardas al final.</li><li><b>Elegir fotos.</b> Una por libro, al código o a la portada, todas mezcladas. La app lee los códigos y te prepara las portadas para dárselas a tu IA.</li><li><b>Desde el chat de tu IA.</b> Copias las instrucciones una vez, le mandas las fotos allí y traes aquí lo que te responda.</li><li><b>Escribirlo a mano.</b></li></ol>
-    <h3>Fotos con el móvil, biblioteca en el ordenador</h3><p>No hace falta abrir la app en el móvil: solo hace de cámara.</p><ol><li><b>Móvil:</b> una foto por libro, al código de barras de cerca, o a la portada si no tiene.</li><li><b>Móvil:</b> mándatelas a ti mismo por WhatsApp o correo.</li><li><b>Ordenador:</b> descárgalas y arrástralas todas juntas a esta ventana.</li></ol><p>Con la misma cuenta de Claude en los dos sitios hay otra opción: <b>Desde el chat de tu IA</b>. Mandas las fotos al chat desde el móvil y recoges la respuesta en el ordenador.</p>
-    <h3>Si a un libro le faltan datos</h3><p>En <b>⋯</b>, <b>Datos de los libros</b>, la app los busca otra vez o prepara una lista para que los complete tu IA. Solo se rellena lo que esté en blanco.</p>
-    <h3>Saber si ya lo tienes</h3><p>En la librería, escanea el libro o escribe el título en el buscador. Si ya es tuyo, te lo dice.</p>
-    <h3>Marcar lo que lees</h3><p>Toca la etiqueta de color del libro y va cambiando:</p><p><span class="punto porleer"></span>por leer, <span class="punto leyendo"></span>leyendo, <span class="punto leido"></span>leído.</p>
-    <h3>Prestar un libro</h3><p>Ábrelo, escribe a quién se lo dejas y pulsa <b>Prestar</b>. Arriba aparecerá <b>Prestados</b> con todos los que tienes fuera.</p>
-    <h3>PDF, EPUB y otros ficheros</h3><p>Están en <b>Digitales</b>. Súbelos desde <b>Añadir</b> y léelos aquí mismo. Si tienes un libro en papel y también su fichero, ábrelo y pulsa <b>Subir su PDF o EPUB</b>: quedan unidos.</p>
-    <h3>Copias y otros dispositivos</h3><p>Todo vive solo en este dispositivo. En <b>⋯</b>, <b>Importar y exportar</b>, guardas una copia con todo o con lo que elijas. Ábrela en tu otro móvil u ordenador y se juntará con lo que haya allí: de cada libro queda la versión más reciente y no se borra nada.</p>
-    <h3>Sin conexión</h3><p>Después de abrirla una vez con internet, funciona también sin él. Solo necesita conexión para buscar los datos de un libro nuevo.</p>
-    <p class="nota">Versión ${VERSION}</p></div><div class="hoja-p"><button class="btn pri fin" data-hacer="cierra">Entendido</button></div>`);
-  const i=$('#bInst');if(i)i.onclick=()=>{instalar.prompt();instalar=null;i.hidden=true};
-}
 async function copiaTxt(t,ok){
   try{await navigator.clipboard.writeText(t);di(ok)}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';($('#velo').hidden?document.body:$('#hoja')).appendChild(a);a.select();let r=false;try{r=document.execCommand('copy')}catch(x){}a.remove();di(r?ok:'No se ha podido copiar en este navegador.')}
 }
@@ -578,9 +559,9 @@ const tema=Datos.aspecto;
 function menu(si){
   const m=$('#menu');m.hidden=!si;$('#menuBtn').setAttribute('aria-expanded',!!si);if(!si)return;
   m.innerHTML=`<button data-hacer="guia">Guía</button><button data-hacer="copia">Importar y exportar</button><hr>
-  <button data-hacer="tema">Aspecto <span>${{claro:'Claro',oscuro:'Oscuro'}[P.tema]||'Automático'}</span></button><button data-hacer="letra">Letra <span>${P.letra==='grande'?'Grande':'Normal'}</span></button><button data-hacer="fuentes">Datos de los libros <span>${P.google?'Con Google':'Básicos'}</span></button><button data-hacer="comparte">Compartir la app</button><hr><button data-hacer="vacia" style="color:var(--rojo)">Vaciar los libros en papel</button>`;
+  <button data-hacer="tema">Aspecto <span>${{claro:'Claro',oscuro:'Oscuro'}[P.tema]||'Automático'}</span></button><button data-hacer="letra">Letra <span>${P.letra==='grande'?'Grande':'Normal'}</span></button><button data-hacer="fuentes">Datos de los libros <span>${P.google?'Con Google':'Básicos'}</span></button><button data-hacer="comparte">Compartir la app</button><hr><button data-hacer="vacia" style="color:var(--rojo)">Vaciar los libros en papel</button><p class="nota" style="margin:4px .7rem">Versión ${VERSION}</p>`;
 }
-const HACER={fotos:()=>Lote.fotos(),fuentes:()=>fuentes(),plantilla:()=>{location.href='copia.html?plantilla'},serie:()=>Lote.serie(),lote:()=>Lote.abre(),cierra,guia,importa:()=>{location.href='copia.html?pegar'},copia:()=>{location.href='copia.html'+($('#velo').hidden?'':'#importar')},comparte,vacia,escanea:()=>escanea(),nuevo:()=>edita(null),
+const HACER={fotos:()=>Lote.fotos(),fuentes:()=>fuentes(),plantilla:()=>{location.href='copia.html?plantilla'},serie:()=>Lote.serie(),lote:()=>Lote.abre(),cierra,guia:()=>{location.href='guia.html'},importa:()=>{location.href='copia.html?pegar'},copia:()=>{location.href='copia.html'+($('#velo').hidden?'':'#importar')},comparte,vacia,escanea:()=>escanea(),nuevo:()=>edita(null),
   nuevoBusca:()=>{const q=busca.trim(),i=isbn13(q);edita(null,i?{isbn:i}:{titulo:q})},
   limpia:()=>{busca='';$('#q').value='';estado='';generos.clear();pinta()},
   luego:()=>{pref({luego:Date.now()+3*DIA});pintaAvisos()},

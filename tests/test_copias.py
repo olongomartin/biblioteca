@@ -194,7 +194,7 @@ def test_paginas_no_se_desbordan(ctx, web, fich):
     p = abre(ctx, web, VIEJOS); sube(p, web, fich); p.evaluate("Datos.pref({letra:'grande'})")
     for w in (320, 390, 1280):
         p.set_viewport_size(dict(width=w, height=800))
-        for u in ("", "digital/", "digital/#gratis", "copia.html"):
+        for u in ("", "digital/", "digital/#gratis", "copia.html", "guia.html"):
             p.goto("about:blank"); p.goto(web + u); p.wait_for_timeout(250); assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), (w, u)
 
 
@@ -359,3 +359,8 @@ def test_completar_huecos_con_la_ia(ctx, web, tmp_path):
     p.fill("#tx", json.dumps(dict(libros=[dict(ref="b-h1", isbn="9788408315179", titulo="Lo que oculta la tierra", autor="Leticia Sierra", generos=["Intriga"]), dict(ref="b-h2", titulo="Nada", autor="Carmen Laforet"), dict(ref="b-h3", titulo="Otro libro", autor="Z")])))
     p.click("#tVa"); p.wait_for_selector("#va"); assert p.inner_text("#va") == "Importar 3"; va(p); L = {x["id"]: x for x in datos(p)["libros"]}
     assert (L["b-h1"]["titulo"], L["b-h1"]["autor"], L["b-h1"]["ubicacion"]) == ("Lo que oculta la tierra", "Leticia Sierra", "Salón") and (L["b-h2"]["autor"], L["b-h2"]["estado"]) == ("Carmen Laforet", "leido") and L["b-h3"]["autor"] == "" and len(L) == 4
+
+
+def test_guia(ctx, web):
+    p = abre(ctx, web); p.click("#menuBtn"); p.click("[data-hacer=guia]"); p.wait_for_selector("h1:has-text('Guía')")
+    assert p.evaluate("[...document.querySelectorAll('.gui a[href^=\"#\"]')].filter(a=>!document.querySelector(a.getAttribute('href'))).length") == 0

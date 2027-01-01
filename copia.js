@@ -24,6 +24,7 @@ function inicio(aviso=''){
   pon(`${aviso?`<p class="aviso" role="status">${esc(aviso)}</p>`:''}${MAL}<h2>En este dispositivo</h2>
   <table class="cuadro"><tr><td>Libros en papel</td><td>${libros.length.toLocaleString('es')}</td></tr><tr><td>Documentos digitales</td><td>${docs.length.toLocaleString('es')}${peso?', '+tam(peso):''}</td></tr>
   <tr><td>Última copia completa</td><td>${t?esc(cuando(t)):'Ninguna'}</td></tr>${t&&cambios?`<tr><td>Cambios desde entonces</td><td>${cambios.toLocaleString('es')}</td></tr>`:''}</table>
+  <p class="nota"><a href="guia.html#dispositivos">Cómo usarla en varios dispositivos</a></p>
   <h2>Exportar</h2><p>Crea un archivo para guardarlo o pasarlo a otro móvil u ordenador.</p>
   <button class="opcion" id="xTodo" ${total?'':'disabled'}>${ICO.sal}<span><b>Copia de todo</b><small>Libros, documentos, portadas, notas, marcadores y por dónde vas</small></span></button>
   ${t&&cambios?`<button class="opcion" id="xCambios">${ICO.mas}<span><b>Solo los cambios</b><small>Lo añadido o cambiado desde la última copia completa. Para poner al día otro dispositivo</small></span></button>`:''}
@@ -281,7 +282,7 @@ async function abreCopias(files,pegado){
   revisa(filas,T);
 }
 async function revisa(filas,T,modo='inc'){
-  const fecha=T.fecha, cambia=T.total?`<div class="seg" style="margin:4px 0 12px"><button id="mInc" aria-pressed="${modo==='inc'}">Incremental</button><button id="mTot" aria-pressed="${modo==='tot'}">Total</button></div>`:'', ata=()=>{if(T.total){$('#mInc').onclick=()=>revisa(filas,T);$('#mTot').onclick=()=>revisa(filas,T,'tot')}};
+  const fecha=T.fecha, cambia=T.total?`<div class="seg" style="margin:4px 0 12px"><button id="mInc" aria-pressed="${modo==='inc'}">Incremental</button><button id="mTot" aria-pressed="${modo==='tot'}">Total</button></div><p class="nota"><a href="guia.html#importar">¿Cuál elijo?</a></p>`:'', ata=()=>{if(T.total){$('#mInc').onclick=()=>revisa(filas,T);$('#mTot').onclick=()=>revisa(filas,T,'tot')}};
   if(modo==='tot')return revisaTotal(filas,T,cambia,ata);
   const gr=Object.entries(EST).map(([e,[n,on]])=>({nombre:n,filas:filas.filter(f=>f.est===e).map(f=>({k:f.k,t:f.t,img:f.x.mini&&e!=='igual'?f.img=f.img||URL.createObjectURL(f.x.mini):'',s:(f.tipo==='papel'?['En papel',f.s]:[f.s]).filter(Boolean).join(', ')+(f.off?'. Falta el fichero en la copia':''),on,off:f.off||e==='igual'}))})).filter(g=>g.filas.length);
   let hueco='';try{const q=await navigator.storage.estimate(),peso=filas.reduce((s,f)=>s+(f.peso||0),0);if(q.quota&&peso>q.quota-q.usage)hueco=`<p class="aviso mal">Ocupa ${tam(peso)} y quedan unos ${tam(Math.max(0,q.quota-q.usage))} libres. Elige solo una parte.</p>`}catch(e){}

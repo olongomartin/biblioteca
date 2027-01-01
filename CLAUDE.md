@@ -1,6 +1,6 @@
 # Cómo se trabaja aquí
 
-- Tres páginas con el mismo almacén: `index.html` (papel, con `lote.js`), `digital/` (antes el repositorio `visor-ficheros`) y `copia.html` (importar y exportar, `copia.js`). Lo común está en `datos.js`; los estilos, en `estilo.css` y `digital/union.css`.
+- Tres páginas con el mismo almacén: `index.html` (papel, con `lote.js`), `digital/` (antes el repositorio `visor-ficheros`) y `copia.html` (importar y exportar, `copia.js`). La guía es `guia.html`: si cambias un botón o una regla de importación, cámbiala también ahí. Lo común está en `datos.js`; los estilos, en `estilo.css` y `digital/union.css`.
 - Antes de subir: `pytest -q tests`. Sube `VERSION` en `index.html` en cada cambio visible. Un fichero nuevo se añade a la lista de `sw.js`.
 - GitHub Pages publica `main` tal cual: un push llega a los usuarios.
 - El repositorio es público: ni libros de nadie, ni portadas, ni nombres reales.
