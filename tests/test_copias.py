@@ -481,10 +481,10 @@ def img(color, n="f.png", t=(300, 450)):
 def test_cambiar_la_foto_y_que_llegue_al_otro(ctx, nav, web, tmp_path):
     p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="X", sinopsis="s", added=1)])
     px = "async()=>{const b=await fotoDe('b-1');if(!b)return null;const i=await createImageBitmap(b),c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(i,0,0,1,1);return [...g.getImageData(0,0,1,1).data].map(x=>x>128?1:0).slice(0,3).join('')}"
-    p.click("[data-abre=b-1]"); p.set_input_files("#fTapa", img("red")); p.wait_for_selector("text=Portada cambiada"); assert p.evaluate(px) == "100" and p.is_visible("text=Cambiar foto")
+    p.click("[data-abre=b-1]"); p.set_input_files("#fTapa", img("red")); p.click(".rec .si"); p.wait_for_selector("text=Portada cambiada"); assert p.evaluate(px) == "100" and p.is_visible("text=Cambiar foto")
     f = exporta(p, web, tmp_path / "a.zip"); c = nav.new_context(accept_downloads=True); q = abre(c, web); importa(q, f, web); va(q); q.goto(web); assert q.evaluate(px) == "100"
-    p.goto(web); p.click("[data-abre=b-1]"); p.set_input_files("#fTapa", img("blue")); p.wait_for_function("books[0].fotoEl>0"); p.wait_for_selector("text=Portada cambiada"); assert p.evaluate(px) == "001"
-    p.click("#tostada button"); p.wait_for_timeout(400); assert p.evaluate(px) == "100"; p.set_input_files("#fTapa", img("blue")); p.wait_for_selector("text=Portada cambiada"); p.wait_for_timeout(200)
+    p.goto(web); p.click("[data-abre=b-1]"); p.set_input_files("#fTapa", img("blue")); p.click(".rec .si"); p.wait_for_function("books[0].fotoEl>0"); p.wait_for_selector("text=Portada cambiada"); assert p.evaluate(px) == "001"
+    p.click("#tostada button"); p.wait_for_timeout(400); assert p.evaluate(px) == "100"; p.set_input_files("#fTapa", img("blue")); p.click(".rec .si"); p.wait_for_selector("text=Portada cambiada"); p.wait_for_timeout(200)
     p.set_input_files("#fTapa", dict(name="x.jpg", mimeType="image/jpeg", buffer=b"no")); p.wait_for_selector("text=No se ha podido leer"); assert p.evaluate(px) == "001"
     f = exporta(p, web, tmp_path / "b.zip"); importa(q, f, web); va(q); q.goto(web); assert q.evaluate(px) == "001"; c.close()
 
@@ -494,7 +494,45 @@ def test_cambiar_la_portada_de_un_digital(ctx, nav, web, tmp_path):
     f0 = exporta(p, web, tmp_path / "a.zip"); c = nav.new_context(accept_downloads=True); q = c.new_page(); importa(q, f0, web); va(q)
     p.goto(web + "digital/"); p.click("[data-a=menu]"); assert not p.locator("[data-a=tapa0]").count()
     with p.expect_file_chooser() as e: p.click("[data-a=tapa]")
-    e.value.set_files(img("red")); p.wait_for_selector("text=Portada cambiada"); assert p.locator(".file .cover img").count() == 1; p.reload(); p.wait_for_selector(".file .cover img")
+    e.value.set_files(img("red")); p.click(".rec .si"); p.wait_for_selector("text=Portada cambiada"); assert p.locator(".file .cover img").count() == 1; p.reload(); p.wait_for_selector(".file .cover img")
     f = exporta(p, web, tmp_path / "b.zip"); importa(q, f, web); va(q); q.goto(web + "digital/"); q.wait_for_selector(".file .cover img")
     p.goto(web + "digital/"); p.click("[data-a=menu]"); p.click("[data-a=tapa0]"); p.wait_for_selector("text=Vuelve a tener"); p.click("[data-a=menu]"); assert not p.locator("[data-a=tapa0]").count(); p.keyboard.press("Escape"); assert p.locator(".file .cover img").count() == 0
     importa(q, exporta(p, web, tmp_path / "c.zip"), web); va(q); q.goto(web + "digital/"); q.wait_for_selector(".file"); assert q.locator(".file .cover img").count() == 0; c.close()
+
+
+def test_varios_a_la_vez(ctx, nav, web, tmp_path):
+    p = abre(ctx, web, [dict(id=f"b-{i}", titulo=f"Libro {i}", autor="X", genre=["Novela"], added=i + 1) for i in range(6)])
+    p.click("#bSel"); assert p.is_disabled("#selC"); p.click(".ficha:has([data-abre=b-1])"); p.click("[data-cicla=b-2]"); assert p.inner_text("#selN") == "2 elegidos" and p.evaluate("books.every(b=>b.estado==='porleer')")
+    p.click("#vShelf"); p.click("[data-abre=b-3]"); assert p.locator(".marcado").count() == 3; p.click("#vList"); p.fill("#q", "Libro 1"); p.wait_for_selector("text=2 no se ven ahora"); p.fill("#q", "")
+    p.click("#selC"); p.fill("#f_ubicacion", "Salón, 2"); p.fill("#f_mas", "Ensayo"); p.select_option("#f_menos", "Novela"); p.select_option("#f_estado", "leido"); p.click("#vG"); p.wait_for_selector("text=3 libros cambiados")
+    L = {b["id"]: b for b in p.evaluate("books")}; assert all((L[f"b-{i}"]["ubicacion"], L[f"b-{i}"]["generos"], L[f"b-{i}"]["estado"], L[f"b-{i}"]["leidoEl"]) == ("Salón, 2", ["Ensayo"], "leido", "") for i in (1, 2, 3)) and L["b-0"]["ubicacion"] == ""
+    p.click("#tostada button"); p.wait_for_function("books.every(b=>!b.ubicacion&&b.estado==='porleer')"); p.click("#bSel"); p.click("[data-abre=b-4]"); p.click("[data-abre=b-5]"); p.click("#selX"); p.wait_for_selector("text=Comprobada"); assert p.is_visible("text=2 libros en papel")
+    p.goto(web); p.click("#bSel"); p.click("#selT"); assert p.inner_text("#selN") == "6 elegidos"; p.click("[data-abre=b-0]"); p.once("dialog", lambda d: d.accept()); p.click("#selE"); p.wait_for_function("books.length===1"); p.click("#tostada button"); p.wait_for_function("books.length===6"); assert not p.is_visible("#selB")
+
+
+def test_recorte_endereza(ctx, web):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="X", sinopsis="s", added=1)]); im = Image.new("RGB", (900, 1200), (230, 225, 215)); d = ImageDraw.Draw(im)
+    d.polygon([(200, 180), (690, 240), (660, 1010), (160, 950)], fill=(150, 20, 20)); d.polygon([(200, 180), (445, 210), (410, 980), (160, 950)], fill=(20, 40, 150)); b = io.BytesIO(); im.save(b, "JPEG", quality=92)
+    p.click("[data-abre=b-1]"); p.set_input_files("#fTapa", dict(name="a.jpg", mimeType="image/jpeg", buffer=b.getvalue())); p.wait_for_selector("text=He buscado los bordes"); p.click(".rec .si"); p.wait_for_selector("text=Portada cambiada")
+    w, h, px = p.evaluate("""async()=>{const i=await createImageBitmap(await fotoDe('b-1')),c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);return [i.width,i.height,[[.03,.03],[.03,.97],[.44,.5],[.56,.5],[.97,.03],[.97,.97]].map(([x,y])=>[...g.getImageData(x*i.width|0,y*i.height|0,1,1).data])]}""")
+    assert .58 < w / h < .7 and all(q[2] > 100 and q[0] < 70 for q in px[:3]) and all(q[0] > 100 and q[2] < 70 for q in px[3:]), (w, h, px)
+    p.click("#bRec"); p.wait_for_selector(".rec"); p.focus(".rec .pico >> nth=0"); p.keyboard.press("Shift+ArrowRight"); p.click("text=Girar"); p.click(".rec .si"); p.wait_for_function("async()=>{const i=await createImageBitmap(await fotoDe('b-1'));return i.width>i.height}")
+    a = p.evaluate("books[0].fotoEl"); p.set_input_files("#fTapa", img("red")); p.click("text=Cancelar"); assert p.locator(".rec").count() == 0 and p.evaluate("books[0].fotoEl") == a and p.is_visible("#edita")
+
+
+def test_lo_quiero(ctx, nav, web, tmp_path):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Otro", autor="Y", added=1)]); p.click("#addBtn"); p.click("[data-hacer=deseo]"); p.fill("#f_titulo", "Nemo"); p.fill("#f_autor", "Gonzalo Hidalgo Bayal"); p.fill("#f_isbn", "9788490662090"); p.click("#bGuarda"); p.wait_for_function("books.length===2")
+    assert p.locator(".ficha").count() == 1 and "1 libro " in p.inner_text("#resumen"); p.fill("#q", "nemo"); p.wait_for_function("document.querySelector('.est.deseo')"); p.fill("#q", ""); p.click("[data-estado=deseo]"); p.wait_for_selector("[data-abre]:has-text('Nemo')")
+    f = exporta(p, web, tmp_path / "a.zip"); c = nav.new_context(); q = abre(c, web); importa(q, f, web); va(q); assert sorted(b["estado"] for b in datos(q)["libros"]) == ["deseo", "porleer"]; assert "Nemo" not in q.evaluate("JSON.stringify(Copia.plantilla?Copia.plantilla().ya_tengo:[])"); c.close()
+    foto = tmp_path / "c.jpg"; ean("9788490662090", 4).save(foto); p.goto(web); p.evaluate("consulta=async()=>({titulo:'Nemo',autor:'Gonzalo Hidalgo Bayal',editorial:'Tusquets',generos:[],temas:[]})")
+    p.evaluate("Lote.serie({files:[]})"); p.select_option("#sPara", "deseo"); p.set_input_files("#fSerie", str(foto)); p.wait_for_selector("text=algunos ya estaban"); assert p.locator("#sLista li").count() == 0; p.select_option("#sPara", "porleer"); p.set_input_files("#fSerie", str(foto)); p.wait_for_selector("text=Lo querías"); p.click("#sGuarda")
+    p.wait_for_function("books.length===2&&books.every(b=>b.estado==='porleer')"); assert p.evaluate("books.find(b=>b.titulo==='Nemo').editorial") == "Tusquets"
+
+
+def test_lecturas_y_series(ctx, web):
+    p = abre(ctx, web, [dict(id=f"b-{i}", titulo=f"Tomo {i}", autor="Galdós", paginas=100 * i, sinopsis="s", added=i) for i in (1, 2, 4)]); p.evaluate("modificaVarios(['b-1','b-2','b-4'],a=>({...a,serie:'Episodios',tomo:+a.id.slice(2)})).then(pinta)")
+    p.select_option("#sort", "series"); p.click("#vList"); p.wait_for_selector("text=Episodios (falta el 3)"); p.click("[data-abre=b-4]"); assert p.is_visible("text=Te falta el 3") and p.locator(".tomos button").count() == 2
+    p.click("[data-pon=leido]"); p.wait_for_selector("#fLeido"); hoy = p.input_value("#fLeido"); assert hoy == p.evaluate("hoyISO()"); p.fill("#fLeido", "2025-03-04"); p.wait_for_function("books.find(b=>b.id==='b-4').leidoEl==='2025-03-04'")
+    p.click("[data-pon=leyendo]"); p.wait_for_selector("#fLeido", state="detached"); p.click("[data-pon=leido]"); p.wait_for_selector("#fLeido"); assert p.input_value("#fLeido") == "2025-03-04"; p.click(".cerrar")
+    p.click("[data-cicla=b-1]"); p.click("[data-cicla=b-1]"); p.wait_for_selector("[data-cicla=b-1].leido"); p.click("#menuBtn"); p.click("[data-hacer=resumen]"); assert "1 libro y 100 páginas" in p.inner_text(".grande"); p.select_option("#rA", "2025"); assert "400 páginas" in p.inner_text(".grande")
+    p.set_viewport_size(dict(width=320, height=700)); assert p.evaluate("document.querySelector('#velo').scrollWidth<=innerWidth"); p.click(".cerrar"); p.click("#bSel"); p.click("[data-abre=b-2]"); assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")

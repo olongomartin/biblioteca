@@ -74,10 +74,10 @@ const menu = $('#menu'), shutTop = '<button class="rbtn" data-a="end" aria-label
 // ---------- A cover of one's own. portadaEl: when it was changed, so that copies can tell ----------
 let tapaDe = '';
 async function newCover(file) {
-  const f = FILES.find(x => x.id === tapaDe); if (!f || !file) return; const u = URL.createObjectURL(file), old = { thumb: f.thumb, wide: f.wide, propia: f.propia };
+  const f = FILES.find(x => x.id === tapaDe); if (!f || !file) return; let u = ''; const old = { thumb: f.thumb, wide: f.wide, propia: f.propia };
   const put = (o, at) => { for (const k of ['thumb', 'wide', 'propia']) if (o[k] === undefined) delete f[k]; else f[k] = o[k]; f.portadaEl = at; saveMeta(f); shelf(); };
   try {
-    const i = new Image(); i.src = u; await i.decode(); const z = Math.min(1, 360 / i.naturalWidth, 640 / i.naturalHeight), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(i.naturalWidth * z)); c.height = Math.max(1, Math.round(i.naturalHeight * z));
+    const cut = await Recorte.abre(file, { ancho: 360, alto: 640 }); if (!cut) return; u = URL.createObjectURL(cut); const i = new Image(); i.src = u; await i.decode(); const z = Math.min(1, 360 / i.naturalWidth, 640 / i.naturalHeight), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(i.naturalWidth * z)); c.height = Math.max(1, Math.round(i.naturalHeight * z));
     const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height);
     put({ thumb: c.toDataURL('image/jpeg', .8), wide: c.width > c.height, propia: true }, Date.now()); toast('Portada cambiada', 'Deshacer', () => put(old, Date.now()));
   } catch (e) { console.error(e); toast('No se ha podido leer esa imagen. Prueba con otra.'); } finally { URL.revokeObjectURL(u); }

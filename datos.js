@@ -2,7 +2,7 @@
    «biblioteca» guarda los libros en papel; «visor», los ficheros. Los nombres no se cambian: hay datos dentro. */
 const Datos=(()=>{
 'use strict';
-const ESTADOS={porleer:'Por leer',leyendo:'Leyendo',leido:'Leído'};
+const ESTADOS={porleer:'Por leer',leyendo:'Leyendo',leido:'Leído',deseo:'Lo quiero'};
 const uid=()=>'b-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 const llano=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const plural=(n,a,b)=>n.toLocaleString('es')+' '+(n===1?a:b);
@@ -27,12 +27,12 @@ function normaliza(r){
   const p=txt(r.portada,r.cover), added=Number(r.added)||Date.now(), d=r.digital;
   return {
     id:/^(b|seed)-[\w-]+$/.test(r.id)?r.id:uid(),
-    titulo:txt(r.titulo,r.title)||'(Sin título)',autor:txt(r.autor,r.author),editorial:txt(r.editorial,r.publisher),coleccion:txt(r.coleccion,r.collection),edicion:txt(r.edicion),
+    titulo:txt(r.titulo,r.title)||'(Sin título)',autor:txt(r.autor,r.author),editorial:txt(r.editorial,r.publisher),coleccion:txt(r.coleccion,r.collection),edicion:txt(r.edicion),serie:txt(r.serie),tomo:num(r.tomo),
     anio:num(r.anio||r.year),primera:num(r.primera),paginas:num(r.paginas||r.pages),idioma:txt(r.idioma,r.language),
     generos:lista(r.generos||r.genre),temas:lista(r.temas||r.tags),sinopsis:txt(r.sinopsis,r.synopsis),
     estado:ESTADOS[r.estado]?r.estado:'porleer',valoracion:Math.max(0,Math.min(5,parseInt(r.valoracion||r.rating)||0)),
     ubicacion:txt(r.ubicacion),isbn:txt(r.isbn),color:/^#[0-9a-f]{6}$/i.test(r.color)?r.color:'',
-    notas:txt(r.notas),prestado:txt(r.prestado),prestadoEl:/^\d{4}-\d\d-\d\d$/.test(r.prestadoEl)?r.prestadoEl:'',
+    notas:txt(r.notas),prestado:txt(r.prestado),prestadoEl:/^\d{4}-\d\d-\d\d$/.test(r.prestadoEl)?r.prestadoEl:'',leidoEl:/^\d{4}-\d\d-\d\d$/.test(r.leidoEl)?r.leidoEl:'',
     digital:d&&typeof d.name==='string'&&d.size>0?{name:d.name.slice(0,250),size:+d.size}:null,
     portada:SEGURA.test(p)?p:'',foto:!!r.foto,fotoEl:Number(r.fotoEl)||0,added,mod:Number(r.mod)||added
   };
@@ -55,7 +55,10 @@ const provisional=s=>/^Libro 97\d{11}$/.test(s||'');
 /* Lo que tu IA puede completar: la portada no */
 const leFalta=b=>[provisional(b.titulo)&&'titulo',!b.autor&&'autor',!b.sinopsis&&'sinopsis',!b.generos.length&&'generos'].filter(Boolean);
 /* Rellena solo lo que está en blanco. No toca estado, préstamo ni valoración puestos */
-function completa(m,n){const l={...m};let cambia=false;if(provisional(l.titulo)&&n.titulo&&!provisional(n.titulo)){l.titulo=n.titulo;cambia=true}for(const k of['autor','editorial','coleccion','anio','primera','paginas','idioma','generos','temas','sinopsis','valoracion','ubicacion','isbn','color','edicion','notas','digital']){const v=x=>Array.isArray(x)?x.length>0:!!x;if(!v(l[k])&&v(n[k])){l[k]=n[k];cambia=true}}return {l,cambia}}
+function completa(m,n){const l={...m};let cambia=false;if(provisional(l.titulo)&&n.titulo&&!provisional(n.titulo)){l.titulo=n.titulo;cambia=true}for(const k of['autor','editorial','coleccion','anio','primera','paginas','idioma','generos','temas','sinopsis','valoracion','ubicacion','isbn','color','edicion','notas','digital']){const v=x=>Array.isArray(x)?x.length>0:!!x;if(!v(l[k])&&v(n[k])){l[k]=n[k];cambia=true}}
+  if(n.serie&&(!l.serie||(!l.tomo&&n.tomo&&pal(l.serie)===pal(n.serie)))){l.serie=l.serie||n.serie;l.tomo=n.tomo||null;cambia=true}return {l,cambia}}
+/* Los tomos que faltan en una serie, del 1 al más alto que se tiene */
+function faltan(libros,serie){const t=new Set(libros.filter(b=>b.estado!=='deseo'&&pal(b.serie)===pal(serie)).map(b=>b.tomo).filter(Boolean)),f=[];for(let i=1;i<Math.min(500,Math.max(0,...t));i++)if(!t.has(i))f.push(i);return f}
 /* ISBN: todo a 13 cifras, comprobando la cifra de control */
 function isbn13(s){
   s=String(s||'').toUpperCase().replace(/[^0-9X]/g,'');
@@ -90,7 +93,7 @@ const casaEd=b=>pal(b.editorial).replace(/\b(editorial|ediciones|editores|edicio
 const hayEd=b=>!!(isbn13(b.isbn)||b.editorial||b.anio);
 const describeEd=b=>[b.editorial,b.anio,b.edicion,!b.editorial&&!b.anio&&isbn13(b.isbn)?'ISBN '+isbn13(b.isbn):''].filter(Boolean).join(', ');
 /* Todo lo que trae a ya está igual en b */
-const yaEsta=(a,b)=>['editorial','coleccion','edicion','anio','primera','paginas','idioma','sinopsis','notas','generos','temas'].every(k=>Array.isArray(a[k])?a[k].every(x=>b[k].includes(x)):!a[k]||pal(a[k])===pal(b[k]))&&(!a.isbn||isbn13(a.isbn)===isbn13(b.isbn));
+const yaEsta=(a,b)=>['editorial','coleccion','edicion','serie','tomo','anio','primera','paginas','idioma','sinopsis','notas','generos','temas'].every(k=>Array.isArray(a[k])?a[k].every(x=>b[k].includes(x)):!a[k]||pal(a[k])===pal(b[k]))&&(!a.isbn||isbn13(a.isbn)===isbn13(b.isbn));
 function relacion(a,b){
   const i=isbn13(a.isbn),j=isbn13(b.isbn), obra=clave(a)===clave(b);
   if(i&&j&&i===j)return 'misma';
@@ -112,7 +115,7 @@ function indice(l){
 /* Lo que se pregunta cuando no se sabe si es la misma edición. d = {que, nota} */
 function controlEd(esc,{rel,k,d,q}){
   const ed=describeEd(q);
-  return `<div class="decide"><small>Tienes «${esc(q.titulo)}»${ed?' ('+esc(ed)+')':', sin datos de la edición'}. ${rel==='otra'?'Esta es otra edición: se añade aparte.':'No sé si es la misma edición.'}</small>${rel==='duda'?`<select data-que="${esc(k)}" aria-label="Qué hacer con ${esc(q.titulo)}"><option value="">Elige qué hacer</option><option value="no" ${d.que==='no'?'selected':''}>No importarlo</option><option value="mismo" ${d.que==='mismo'?'selected':''}>Es el mismo: completar lo que falte</option><option value="nueva" ${d.que==='nueva'?'selected':''}>Es otra edición: añadirla aparte</option></select>`:''}${rel==='otra'||d.que==='mismo'||d.que==='nueva'?`<input data-nota="${esc(k)}" value="${esc(d.nota||'')}" placeholder="Nota de la edición (opcional): bolsillo, firmado…" aria-label="Nota de la edición" autocomplete="off">`:''}</div>`;
+  return `<div class="decide"><small>${q.estado==='deseo'?'En «Lo quiero» está':'Tienes'} «${esc(q.titulo)}»${ed?' ('+esc(ed)+')':', sin datos de la edición'}. ${rel==='otra'?'Esta es otra edición: se añade aparte.':'No sé si es la misma edición.'}</small>${rel==='duda'?`<select data-que="${esc(k)}" aria-label="Qué hacer con ${esc(q.titulo)}"><option value="">Elige qué hacer</option><option value="no" ${d.que==='no'?'selected':''}>No importarlo</option><option value="mismo" ${d.que==='mismo'?'selected':''}>Es el mismo: completar lo que falte</option><option value="nueva" ${d.que==='nueva'?'selected':''}>Es otra edición: añadirla aparte</option></select>`:''}${rel==='otra'||d.que==='mismo'||d.que==='nueva'?`<input data-nota="${esc(k)}" value="${esc(d.nota||'')}" placeholder="Nota de la edición (opcional): bolsillo, firmado…" aria-label="Nota de la edición" autocomplete="off">`:''}</div>`;
 }
 const conNota=(b,nota)=>nota&&nota.trim()?{...b,edicion:[b.edicion,nota.trim()].filter(Boolean).join('; ')}:b;
 
@@ -154,5 +157,5 @@ addEventListener('DOMContentLoaded',()=>{
 });
 /* Al volver atrás, el navegador puede enseñar la página como estaba: se recarga para ver los datos de ahora */
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-return {ESTADOS,uid,llano,plural,abrePapel,abreVisor,pide,tx,lee,todos,SEGURA,lista,num,normaliza,separa,clave,parecido,provisional,leFalta,completa,relacion,indice,describeEd,hayEd,controlEd,conNota,isbn13,leeJSON,esPlantilla,mismo,tituloDe,ficheroDe,prefs,pref,borrados,anotaBorrado,olvidaBorrado,copiaVisor,anotaCopia,deja,recoge,hoy,entrega,aspecto};
+return {ESTADOS,uid,llano,plural,abrePapel,abreVisor,pide,tx,lee,todos,SEGURA,lista,num,normaliza,separa,clave,parecido,provisional,leFalta,completa,faltan,relacion,indice,describeEd,hayEd,controlEd,conNota,isbn13,leeJSON,esPlantilla,mismo,tituloDe,ficheroDe,prefs,pref,borrados,anotaBorrado,olvidaBorrado,copiaVisor,anotaCopia,deja,recoge,hoy,entrega,aspecto};
 })();

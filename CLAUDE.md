@@ -16,6 +16,11 @@
 - **Ediciones** (`relacion()`, `indice()` en `datos.js`): mismo ISBN = la misma; ISBN, editorial o año distintos = otra, se añade aparte; sin datos = se pregunta con `controlEd()` (no importar, completar o añadir, con nota). Nunca se mezclan datos de dos ediciones sin preguntar.
 - **Inicio:** la casita (`.inicio`) va en la línea de secciones de las cuatro páginas, siempre a la vista; `datos.js` mide la cabecera (`--sube`, `--nav`). Una página nueva también la lleva.
 - **Portada cambiada a mano:** apunta la fecha en `fotoEl` (papel) o `portadaEl` (digital). Sin ella, una copia en la que solo cambia la foto parecería igual.
+- **«Lo quiero»** es el estado `deseo`: no cuenta como libro propio, no sale en «Todos» (sí al buscar) ni en `ya_tengo`. Al escanearlo o añadirlo como propio, `mete()` lo pasa a los libros.
+- **Lecturas:** el estado se cambia con `conEstado()`, que apunta `leidoEl`. Al cambiar varios a la vez no se pone fecha, porque no se sabe.
+- **Series:** `serie` y `tomo`; `Datos.faltan()` da los números que faltan. No confundir con `coleccion`, que es de la editorial.
+- **Varios a la vez:** `sel` en `index.html`; se guarda con `modificaVarios()`.
+- **Recorte:** `recorte.js`, común a papel y digital. Propone las esquinas solo si el fondo es liso.
 - **Huecos:** `Datos.leFalta()` dice qué falta. `creaCompletar()` prepara la lista para la IA; `ref` (el `id`) solo se acepta si el título o el ISBN cuadran.
 - **IA sin conexión directa:** `lote.js` prepara láminas numeradas e instrucciones, y casa la respuesta pegada por el campo `foto`. La app no llama a ninguna IA ni lleva claves.
 - `biblioteca_v1` (localStorage) es la versión 1: se lee una vez y no se borra.

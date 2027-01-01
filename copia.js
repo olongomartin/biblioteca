@@ -119,16 +119,17 @@ function creaPlantilla(modo='archivo'){
       'Escribe título y autor como se leen, sin poner todo en mayúsculas. Autor: nombre y apellidos; si hay varios, separados por comas.',
       'No inventes nada. Lo que no sepas con seguridad se queda en blanco: "" en los textos, null en los números y [] en las listas. Lee el ISBN solo si se ve; son 13 cifras (o 10 en libros antiguos).',
       '«edicion»: lo que distinga a ese ejemplar si se ve en la foto («bolsillo», «3ª edición», «edición de Jacques Joset»).',
+      '«serie» y «tomo»: solo si el libro forma parte de una saga o serie numerada («Episodios nacionales», 3). No es la colección de la editorial.',
       '«anio» es el de la edición que se ve en la foto; «primera», el año en que se publicó la obra por primera vez.',
       '«generos»: 1 o 2, de la lista «generos_que_uso» si encajan. «temas»: de 1 a 3. «sinopsis»: 2 frases, solo si conoces el libro.',
       texto?'«portada»: déjala siempre en "". En texto no caben las imágenes.':'«portada»: si puedes ejecutar código, usa la foto de la portada que te he mandado: enderézala, recórtala al libro, redúcela a 500 píxeles de ancho en JPEG de calidad 70 y ponla como data:image/jpeg;base64,… Si no puedes ejecutar código, déjala en "". No escribas nunca un base64 de memoria ni uses portadas de internet.',
       'No añadas otros campos, ni «id» ni fechas: los pone la app.',
       'Antes de entregarlo, comprueba que es un JSON válido y que hay una ficha por libro. Después escribe solo: cuántos libros lleva, cuáles has saltado por repetidos y de cuáles tienes dudas.'
     ],
-    formato:{formato:'biblioteca-lote',version:1,libros:[{titulo:'',autor:'',editorial:'',coleccion:'',edicion:'',anio:null,primera:null,paginas:null,idioma:'',generos:[],temas:[],sinopsis:'',isbn:'',ubicacion:'',portada:''}]},
+    formato:{formato:'biblioteca-lote',version:1,libros:[{titulo:'',autor:'',editorial:'',coleccion:'',edicion:'',serie:'',tomo:null,anio:null,primera:null,paginas:null,idioma:'',generos:[],temas:[],sinopsis:'',isbn:'',ubicacion:'',portada:''}]},
     ejemplo_de_ficha:{titulo:'Nada',autor:'Carmen Laforet',editorial:'Destino',coleccion:'',anio:null,paginas:null,idioma:'Español',generos:['Novela'],temas:['posguerra','Barcelona'],sinopsis:'',isbn:'',ubicacion:'',portada:''},
     generos_que_uso:gen,
-    ya_tengo:libros.map(b=>({titulo:b.titulo,autor:b.autor,...(isbn13(b.isbn)?{isbn:isbn13(b.isbn)}:{})})).sort((a,b)=>a.titulo.localeCompare(b.titulo,'es')),
+    ya_tengo:libros.filter(b=>b.estado!=='deseo').map(b=>({titulo:b.titulo,autor:b.autor,...(isbn13(b.isbn)?{isbn:isbn13(b.isbn)}:{})})).sort((a,b)=>a.titulo.localeCompare(b.titulo,'es')),
     fecha:hoy()
   };
 }
@@ -188,9 +189,9 @@ function pega(){
 }
 async function excel(){
   const q=v=>{v=Array.isArray(v)?v.join(', '):v==null?'':String(v);if(/^[=+\-@\t]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
-  const c=['Tipo','Título','Autor','Editorial','Colección','Nota de la edición','Año','Primera edición','Páginas','Idioma','Géneros','Temas','Estado','Valoración','Ubicación','Prestado a','ISBN','Notas'];
-  const f=[...libros.map(b=>['Papel',b.titulo,b.autor,b.editorial,b.coleccion,b.edicion,b.anio,b.primera,b.paginas,b.idioma,b.generos,b.temas,Datos.ESTADOS[b.estado],b.valoracion||'',b.ubicacion,b.prestado,b.isbn,b.notas]),
-    ...docs.map(d=>[d.kind||KINDS[d.ext]||'Digital',...tituloDe(d),'','','','','','','',d.cat||'','',d.done>=100?'Leído':d.done?`Leyendo, ${d.done} %`:'Por leer','','','','',''])];
+  const c=['Tipo','Título','Autor','Editorial','Colección','Nota de la edición','Serie','Número','Año','Primera edición','Páginas','Idioma','Géneros','Temas','Estado','Leído el','Valoración','Ubicación','Prestado a','ISBN','Notas'];
+  const f=[...libros.map(b=>['Papel',b.titulo,b.autor,b.editorial,b.coleccion,b.edicion,b.serie,b.tomo,b.anio,b.primera,b.paginas,b.idioma,b.generos,b.temas,Datos.ESTADOS[b.estado],b.leidoEl,b.valoracion||'',b.ubicacion,b.prestado,b.isbn,b.notas]),
+    ...docs.map(d=>[d.kind||KINDS[d.ext]||'Digital',...tituloDe(d),'','','','','','','','','',d.cat||'','',d.done>=100?'Leído':d.done?`Leyendo, ${d.done} %`:'Por leer','','','','','',''])];
   await entrega(`Lista de mi biblioteca ${hoy()}.csv`,new Blob(['\ufeff'+[c,...f].map(l=>l.map(q).join(';')).join('\r\n')],{type:'text/csv'}));
 }
 
@@ -344,6 +345,7 @@ addEventListener('paste',e=>{if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||!e.
   const q=new URLSearchParams(location.search), h=location.hash;if(location.search||h)history.replaceState(null,'',location.pathname);
   if(q.has('abrir')){const f=await Datos.recoge('copia').catch(()=>[]);if(f.length){inicio();return abreCopias(f)}}
   if(q.has('plantilla'))return plantilla(matchMedia('(pointer:coarse)').matches?'texto':'archivo');if(q.has('pegar'))return pega();if(q.has('completar')){const u=q.get('completar');return completar(0,libros.some(b=>b.id===u&&Datos.leFalta(b).length)?u:undefined)}
+  if(q.get('papel')==='varios'){let l=[];try{l=JSON.parse(sessionStorage.getItem('biblioteca_elegidos'))||[]}catch(e){}const s=new Set(l.filter(i=>libros.some(b=>b.id===i)));if(s.size)return prepara(s,new Set(),false)}
   if(q.get('papel')&&libros.some(b=>b.id===q.get('papel')))return elige('p:'+q.get('papel'));
   inicio();if(h==='#importar')$('#importar').scrollIntoView();
 })();
