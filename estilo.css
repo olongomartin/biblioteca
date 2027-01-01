@@ -252,3 +252,8 @@ header{position:sticky;top:var(--sube,0px);z-index:21}
 .cara{display:block;border:0;background:none;padding:0;min-height:0;text-align:left;border-radius:6px}.cara:has(img){cursor:zoom-in}
 .amplia{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0;background:rgba(12,10,7,.94);padding:calc(64px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom))}.amplia[open]{display:flex;align-items:center;justify-content:center}.amplia::backdrop{background:none}
 .amplia img{width:min(100%,46rem);height:100%;object-fit:contain}.amplia .cerrar{position:absolute;top:calc(6px + env(safe-area-inset-top));right:10px;margin:0;color:#fff;background:none}
+/* Guía: el camino de las fotos */
+.gui h3{scroll-margin-top:calc(var(--nav,0px) + 12px)}.tres-c td,.tres-c td:first-child{width:33%}
+.flujo{display:flex;align-items:center;margin:14px 0 18px;gap:8px}.flujo>div{flex:1 1 0;min-width:0;background:var(--ficha);border:1px solid var(--linea);border-radius:10px;padding:14px 10px;text-align:center}.flujo b,.flujo span{display:block}.flujo span{color:var(--tinta2);font-size:.9rem;line-height:1.35}
+.flujo i{flex:none;width:22px;border-top:2px solid var(--laton);position:relative}.flujo i::after{content:"";position:absolute;right:-5px;top:-7px;border:6px solid transparent;border-left-color:var(--laton);border-right:0}
+@media(max-width:560px){.flujo{flex-direction:column}.flujo>div{width:100%;flex:none}.flujo i{width:0;height:20px;border-top:0;border-left:2px solid var(--laton)}.flujo i::after{right:auto;left:-7px;top:auto;bottom:-4px;border:6px solid transparent;border-top-color:var(--laton);border-bottom:0}}

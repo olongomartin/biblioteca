@@ -7,7 +7,7 @@
 <header><div class="ancho fila"><img src="icono-192.png" alt=""><div class="marca"><h1>Guía</h1></div></div>
 <nav class="ancho pest" aria-label="Secciones"><a class="inicio" href="./" aria-label="Inicio" title="Inicio"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 11.500L12 4l8.500 7.500M6 9.500V20h4.500v-5.500h3V20H18V9.500"/></svg></a><a href="./">En papel</a><a href="digital/">Digitales</a><a href="digital/#gratis">Libros gratis</a></nav></header>
 <main class="ancho cop gui">
-<nav class="indice" aria-label="Contenido"><a href="#empezar">Empezar</a><a href="#anadir">Añadir libros</a><a href="#dia">En el día a día</a><a href="#dispositivos">Varios dispositivos</a><a href="#exportar">Exportar</a><a href="#importar">Importar</a><a href="#dudas">Si algo falla</a></nav>
+<nav class="indice" aria-label="Contenido"><a href="#empezar">Empezar</a><a href="#anadir">Añadir libros</a><a href="#claude">Muchos libros con Claude</a><a href="#dia">En el día a día</a><a href="#dispositivos">Varios dispositivos</a><a href="#exportar">Exportar</a><a href="#importar">Importar</a><a href="#dudas">Si algo falla</a></nav>
 
 <section id="empezar"><h2>Empezar</h2>
 <p>La app guarda tus libros <b>dentro de cada dispositivo</b>, no en internet. No hay cuentas ni contraseñas, y nadie más ve lo que tienes. A cambio, las copias las haces tú.</p>
@@ -24,10 +24,51 @@
 <tr><td>Libros con código de barras, en la mano</td><td><b>Escanear códigos de barras.</b> Pasa uno tras otro y guarda al final.</td></tr>
 <tr><td>Muchas fotos hechas con el móvil</td><td><b>Elegir fotos</b>, o arrástralas a la ventana. Códigos y portadas pueden ir mezclados: la app los separa.</td></tr>
 <tr><td>Libros sin código</td><td>Foto a la portada y <b>Elegir fotos</b>. La app te da unas láminas y unas instrucciones para tu IA, y tú pegas su respuesta.</td></tr>
-<tr><td>Claude u otra IA a mano, en el móvil y en el ordenador</td><td><b>Desde el chat de tu IA.</b> Copias las instrucciones una vez, mandas fotos al chat y traes la respuesta.</td></tr>
+<tr><td>Claude u otra IA a mano, en el móvil y en el ordenador</td><td><b>Desde el chat de tu IA.</b> Mandas las fotos desde el móvil y traes la respuesta en el ordenador. <a href="#claude">Paso a paso</a>.</td></tr>
 <tr><td>Un PDF, un EPUB u otro fichero</td><td><b>Subir documentos</b>, o arrástralo a la ventana.</td></tr></table>
 <p>Ninguna IA está conectada a la app: tú decides qué le pasas. Repasa lo que traiga, porque puede equivocarse.</p>
 <p><b>Si faltan datos</b>, en ⋯ &gt; <b>Datos de los libros</b> puedes buscarlos otra vez o preparar una lista para que los complete tu IA. Solo se rellena lo que esté en blanco.</p></section>
+
+<section id="claude"><h2>Muchos libros con Claude</h2>
+<p>Haces fotos a varios libros, Claude los lee y tú traes el resultado a la app. Vale también ChatGPT u otra IA que lea imágenes.</p>
+<figure class="flujo"><div><b>Móvil</b><span>haces las fotos</span></div><i></i><div><b>Chat de Claude</b><span>las convierte en fichas</span></div><i></i><div><b>Ordenador</b><span>las traes a la app</span></div></figure>
+<p>El chat es el mismo en el móvil y en el ordenador si entras con la misma cuenta. Por eso no hace falta pasar fotos de uno a otro.</p>
+
+<h3>Elige cómo traer la respuesta</h3>
+<table class="tabla tres-c"><tr><th>Forma</th><th>Va bien para</th><th>Portadas</th></tr>
+<tr><td><a href="#pegar"><b>Copiar y pegar el texto</b></a></td><td>Lo más sencillo. Empieza por aquí.</td><td>No. Se buscan después.</td></tr>
+<tr><td><a href="#archivo"><b>Archivo .json</b></a></td><td>Tandas grandes, o si quieres guardarlo.</td><td>Sí, si tu IA sabe prepararlas.</td></tr>
+<tr><td><a href="#laminas"><b>Fotos desde la app</b></a></td><td>Si ya tienes las fotos en el ordenador.</td><td>Sí, las tuyas.</td></tr></table>
+
+<h3 id="pegar">Copiar y pegar el texto</h3>
+<ol><li><b>Ordenador, en la app:</b> Añadir &gt; <b>Desde el chat de tu IA</b>. Elige <b>En texto</b> y pulsa <b>Copiar todo</b>.</li>
+<li><b>Ordenador, en Claude:</b> abre un chat nuevo, pégalo y envíalo. Responderá: «Listo, manda las fotos».</li>
+<li><b>Móvil, en Claude:</b> abre ese mismo chat y manda las fotos, unas 10 por mensaje. Una portada por foto; si no se lee bien, añade la contraportada.</li>
+<li><b>Ordenador, en Claude:</b> copia la respuesta con el botón de copiar del bloque de código.</li>
+<li><b>Ordenador, en la app:</b> ve a <b>En papel</b> y pulsa <b>Ctrl+V</b> (Cmd+V en Mac), sin el cursor en el buscador. También puedes ir a Importar y exportar &gt; <b>Pegar texto</b>.</li>
+<li><b>Revisa y pulsa Importar.</b> Para la tanda siguiente, vuelve al paso 3: las instrucciones solo se dan una vez por chat.</li></ol>
+<p>Para las portadas, abre cada libro y pulsa <b>Buscar portada</b>.</p>
+
+<h3 id="archivo">Con un archivo</h3>
+<ol><li>Añadir &gt; <b>Desde el chat de tu IA</b>, elige <b>En un archivo</b> y pulsa <b>Copiar todo</b>. Pégalo en un chat nuevo.</li>
+<li>Manda las fotos, desde el móvil o el ordenador. Claude te dará un archivo <b>libros-fecha-N.json</b> por tanda.</li>
+<li>Descárgalos en el ordenador y arrástralos a la app, o ábrelos en Importar y exportar &gt; <b>Abrir una copia</b>. Puedes abrir varios a la vez.</li></ol>
+<p>Si Claude no puede crear el archivo, te dará el texto: pégalo como en la forma anterior.</p>
+
+<h3 id="laminas">Con las fotos desde la app</h3>
+<ol><li>Añadir &gt; <b>Elegir fotos</b> y escógelas todas, hasta 60 portadas. Las que tengan código de barras se resuelven sin IA.</li>
+<li>Con las demás, la app prepara unas <b>láminas</b> numeradas y unas instrucciones. Lleva las dos cosas a un chat nuevo.</li>
+<li>Copia la respuesta y pégala en esa misma pantalla. Cada libro se une a su foto por el número.</li></ol>
+
+<h3>Qué decirle a Claude</h3>
+<table class="tabla"><tr><th>Si pasa esto</th><th>Escribe en el chat</th></tr>
+<tr><td>La respuesta se ha cortado</td><td>«sigue»</td></tr>
+<tr><td>Quieres todos los del chat juntos</td><td>«dame el total»</td></tr>
+<tr><td>Te da un archivo y quieres pegarlo</td><td>«en texto»</td></tr>
+<tr><td>Te da texto y quieres un archivo</td><td>«un archivo»</td></tr>
+<tr><td>Ha leído mal un título</td><td>Díselo, o corrígelo después en la app</td></tr></table>
+<p>Da igual si pegas dos veces lo mismo o si repite libros: la app los junta y no toca lo que ya hayas escrito tú. Si el chat se hace largo y empieza a fallar, abre otro y copia las instrucciones de nuevo.</p>
+<p><b>Qué recibe Claude:</b> tus fotos, la lista de los libros que ya tienes (título, autor e ISBN), para no repetirlos, y tus géneros. No recibe notas, préstamos ni valoraciones.</p></section>
 
 <section id="dia"><h2>En el día a día</h2>
 <ul><li><b>¿Lo tengo ya?</b> Escanéalo con el botón junto al buscador, o escribe el título. El buscador mira también tus documentos.</li>
@@ -69,19 +110,36 @@
 <p>En los documentos digitales se juntan los marcadores de los dos, y queda la página del que se leyó más tarde.</p></section>
 
 <section id="exportar"><h2>Exportar</h2>
-<p>En ⋯ &gt; <b>Importar y exportar</b>. Cada copia se comprueba entera antes de que la guardes.</p>
+<p>En ⋯ &gt; <b>Importar y exportar</b>. Exportar crea un archivo; no cambia ni borra nada de tu biblioteca.</p>
 <table class="tabla"><tr><th>Quiero…</th><th>Uso</th></tr>
 <tr><td>No perder nada</td><td><b>Copia de todo.</b> Una vez al mes, o tras añadir muchos libros. La app te lo recuerda.</td></tr>
 <tr><td>Poner al día otro dispositivo sin mover todo</td><td><b>Solo los cambios.</b> Lo añadido o cambiado aquí desde la última copia completa. El otro tiene que haber importado antes esa copia.</td></tr>
-<tr><td>Pasar un libro o unos pocos</td><td><b>Elegir qué exportar</b>, o «Exportar» dentro del libro.</td></tr>
+<tr><td>Pasar un libro</td><td><b>Exportar</b>, dentro del libro.</td></tr>
+<tr><td>Pasar unos cuantos</td><td><b>Seleccionar</b> en la lista y <b>Exportar</b>. Si hay digitales, <b>Elegir qué exportar</b>.</td></tr>
 <tr><td>Una tabla para mirar o imprimir</td><td><b>Lista para Excel.</b> No sirve para recuperar la biblioteca.</td></tr></table>
-<p>La copia es un .zip normal: dentro están tus documentos tal cual y las portadas. No incluye el aspecto, la clave de Google ni las fotos que estén esperando a tu IA.</p></section>
+<h3>Dónde queda</h3>
+<ul><li><b>Ordenador:</b> en la carpeta de descargas. Guárdala también en la nube o en otro disco.</li>
+<li><b>Móvil:</b> pulsa <b>Guardar</b> y elige Archivos, iCloud Drive, correo o AirDrop.</li></ul>
+<p>La copia es un .zip normal, y se comprueba entera antes de que la guardes. Dentro están tus documentos tal cual y las portadas. No incluye el aspecto, la clave de Google ni las fotos que estén esperando a tu IA.</p></section>
 
 <section id="importar"><h2>Importar</h2>
-<ol><li><b>Abre el archivo</b> en Importar y exportar, o arrástralo a la ventana. Puedes abrir varios a la vez. Si es texto de una IA, usa <b>Pegar texto</b>.</li>
-<li><b>Revisa.</b> Verás qué es nuevo, qué está más reciente en la copia y qué ya tienes. Viene marcado lo razonable; cambia lo que quieras.</li>
-<li><b>Importa.</b> Si no era lo que esperabas, pulsa <b>Deshacer</b> antes de salir de esa pantalla.</li></ol>
+<table class="tabla"><tr><th>Tengo…</th><th>Hago</th></tr>
+<tr><td>Un archivo (.zip o .json)</td><td><b>Abrir una copia</b>, o lo arrastro a la ventana. Pueden ser varios a la vez.</td></tr>
+<tr><td>Texto de Claude u otra IA</td><td><b>Pegar texto</b>, o <b>Ctrl+V</b> sobre mis libros en papel.</td></tr></table>
+<p>Después siempre es igual:</p>
+<ol><li><b>Revisa.</b> Verás la lista por grupos. Viene marcado lo razonable; cambia lo que quieras.</li>
+<li><b>Importa.</b> Hasta ese momento no se guarda nada.</li>
+<li>Si no era lo que esperabas, pulsa <b>Deshacer</b> antes de salir de esa pantalla.</li></ol>
+<h3>Qué significa cada grupo</h3>
+<table class="tabla"><tr><th>Grupo</th><th>Qué hace la app</th></tr>
+<tr><td>Nuevos</td><td>Los añade.</td></tr>
+<tr><td>Más recientes en la copia</td><td>Cambia los tuyos por los de la copia.</td></tr>
+<tr><td>Completan lo que te falta</td><td>Rellena solo lo que tenías en blanco.</td></tr>
+<tr><td>Otra edición de libros que tienes</td><td>La añade aparte, con una nota si quieres.</td></tr>
+<tr><td>¿Son los mismos que ya tienes?</td><td>No hace nada hasta que tú elijas.</td></tr>
+<tr><td>Los eliminaste aquí, o más recientes en este dispositivo</td><td>Salen sin marcar: se queda lo que tienes.</td></tr></table>
 <h3>¿Incremental o total?</h3>
+<p>Solo se pregunta si abres una copia completa o el .json de la primera versión.</p>
 <table class="tabla"><tr><th>Incremental</th><th>Total</th></tr>
 <tr><td>Suma lo nuevo y actualiza. No borra nada. Es lo normal.</td><td>Deja este dispositivo igual que la copia y <b>elimina lo que no esté en ella</b>.</td></tr>
 <tr><td>Para juntar dos bibliotecas, traer libros de tu IA o recuperar algo suelto.</td><td>Para que el segundo dispositivo sea un espejo del principal, también en lo eliminado. No tiene «Deshacer»: guarda antes la copia que te ofrece.</td></tr></table>
@@ -93,6 +151,7 @@
 <dt>Uso Safari sin instalar la app</dt><dd>Safari puede borrar los datos de una web si pasan días sin que la abras. Instálala en la pantalla de inicio o, en el ordenador, usa Chrome o Edge. Y guarda copias.</dd>
 <dt>No lee un código</dt><dd>Haz la foto de cerca, recta y sin reflejos. También puedes escribir el número.</dd>
 <dt>No abre las fotos del iPhone en el ordenador</dt><dd>Son .heic. Mándalas por WhatsApp o correo y llegarán en .jpg.</dd>
+<dt>Pego la respuesta y no pasa nada</dt><dd>Si el cursor está en el buscador, el texto se pega ahí: pulsa antes en un hueco de la página. Si sigue igual, usa Importar y exportar &gt; Pegar texto, que te dice qué ve.</dd>
 <dt>La respuesta de la IA está cortada</dt><dd>Pégala igual: entran los libros que llegaron enteros. Pídele después los que falten.</dd>
 <dt>No cabe todo en el dispositivo</dt><dd>Importa solo una parte. Lo que más ocupa son los documentos digitales.</dd></dl></section>
 </main>

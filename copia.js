@@ -139,7 +139,7 @@ async function alPortapapeles(t){
 }
 function plantilla(modo='archivo'){
   const texto=modo==='texto';
-  pon(`<h2>Plantilla para tu IA</h2><p>Se la das una vez y luego solo le mandas fotos. Vale cualquier IA que lea imágenes.</p>${MAL}
+  pon(`<h2>Plantilla para tu IA</h2><p>Se la das una vez y luego solo le mandas fotos. Vale cualquier IA que lea imágenes. <a href="guia.html#claude">Ver paso a paso</a></p>${MAL}
   <h3>1. Elige cómo quieres la respuesta</h3><div class="seg"><button data-modo="archivo" aria-pressed="${!texto}">En un archivo</button><button data-modo="texto" aria-pressed="${texto}">En texto</button></div>
   <p class="nota">${texto?'Copias su respuesta y la pegas aquí. Es lo más sencillo desde el móvil, pero los libros entran sin portada.':'Lo descargas del chat y lo abres aquí. Trae también las portadas, si tu IA sabe prepararlas.'}</p>
   <h3>2. Dale la plantilla</h3><p>Copia todo y pégalo en un chat nuevo. ${libros.length?`Lleva la lista de tus ${plural(libros.length,'libro','libros')}, para que no los repita.`:'Aquí aún no hay libros: si tu biblioteca está en otro dispositivo, hazlo mejor desde allí, para que sepa cuáles ya tienes.'}</p>

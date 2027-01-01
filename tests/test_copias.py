@@ -592,3 +592,14 @@ def test_ampliar_la_portada(ctx, web):
     p.click("#bAmp"); p.wait_for_selector(".amplia img"); assert p.locator(".amplia img").bounding_box()["height"] > 400; p.click(".amplia .cerrar"); p.wait_for_selector(".amplia", state="detached"); assert p.is_visible("#edita")
     p.click("#bAmp"); p.keyboard.press("Escape"); p.wait_for_selector(".amplia", state="detached"); assert p.is_visible("#edita")
     p.goto(web + "digital/"); p.set_input_files("#pick", img("blue", "foto.png")); p.click("[data-r=close]"); p.click("[data-a=menu]"); p.click("#menu .cara"); p.wait_for_selector(".amplia img"); p.click(".amplia .cerrar"); assert p.is_visible("#menu .ficha-d")
+
+
+def test_pegar_con_ctrl_v_sobre_los_libros(ctx, web):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Otro", autor="Y", added=1)])
+    p.evaluate("""()=>{const d=new DataTransfer();d.setData('text','Aquí tienes:\\n```json\\n{"libros":[{"titulo":"Nada","autor":"Carmen Laforet"},{"titulo":"Nemo","autor":"X"}]}\\n```');document.body.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}))}""")
+    p.wait_for_selector("#va"); assert p.inner_text("#va") == "Importar 2"
+
+
+def test_la_guia_no_tiene_enlaces_rotos(ctx, web):
+    p = ctx.new_page(); p.goto(web + "guia.html"); assert p.evaluate("[...document.querySelectorAll('a[href^=\"#\"]')].filter(a=>!document.getElementById(a.getAttribute('href').slice(1))).map(a=>a.href)") == []
+    p.goto(web + "copia.html?plantilla"); p.click("text=Ver paso a paso"); p.wait_for_selector("#claude h2")
