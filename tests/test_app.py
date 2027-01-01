@@ -33,7 +33,7 @@ def abre(ctx, web, viejos=None):
 
 
 def nuevo(p):
-    p.click("#addBtn"); p.click("[data-hacer=nuevo]")
+    p.click("#addBtn"); p.click("#hoja [data-hacer=nuevo]")
 
 
 def listo(p):
