@@ -165,3 +165,10 @@ def test_entrada_dura_tres_segundos_y_sale_una_vez(nav, web):
     p.goto(web); assert p.is_visible("#intro"); p.wait_for_selector("#intro", state="hidden", timeout=3600)
     p.reload(); assert not p.is_visible("#intro"); c.close()
     c = nav.new_context(reduced_motion="no-preference"); p = c.new_page(); p.goto(web); p.click("#intro"); assert not p.is_visible("#intro"); c.close()
+
+
+def test_cambiar_de_isbn_no_mezcla_libros(ctx, web):
+    p = abre(ctx, web); p.evaluate("consulta=async i=>i==='9788490662090'?{titulo:'Uno',autor:'A',anio:'2016'}:{titulo:'Dos',paginas:554}")
+    nuevo(p); p.fill("#f_isbn", "9788490662090"); p.click("#bDatos"); p.wait_for_function("document.querySelector('#f_titulo').value==='Uno'"); p.fill("#f_autor", "Corregido")
+    p.fill("#f_isbn", "9788420414072"); p.click("#bDatos"); p.wait_for_function("document.querySelector('#f_titulo').value==='Dos'")
+    assert [p.input_value(x) for x in ("#f_autor", "#f_anio", "#f_paginas")] == ["Corregido", "", "554"]

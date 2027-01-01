@@ -65,7 +65,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='3.1';
+const VERSION='3.1.1';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -321,6 +321,7 @@ function edita(b,ini={}){
     try{const r=await reduce(f);if(!vivo)return;foto=r;url='';$('#f_url').value='';prev()}catch(x){di('No se ha podido leer esa imagen. Prueba con otra.')}};
   $('#f_url').oninput=e=>{url=e.target.value.trim();if(url)foto=null;prev()};
   $('#bQuita').onclick=()=>{foto=null;url='';$('#f_url').value='';prev()};
+  let puso=null; /* lo que rellenó la búsqueda anterior: con otro ISBN se quita, salvo lo que se haya retocado */
   const datos=async cod=>{
     const n=$('#nIsbn'), i=isbn13(cod||F.isbn.value);
     if(!i){n.textContent='Ese ISBN no es correcto: son 13 cifras, o 10 en libros antiguos. Revísalo.';F.isbn.focus();return}
@@ -332,9 +333,11 @@ function edita(b,ini={}){
     $('#bDatos').disabled=false;
     if(!d){n.textContent='No lo encuentro. Escribe el título y el autor a mano.';return}
     if(d.error){n.textContent='El buscador no responde ahora. Inténtalo luego o rellénalo a mano.';return}
-    let c=0;for(const k of['titulo','autor','editorial','anio','paginas','sinopsis'])if(d[k]&&(!F[k].value.trim()||(k==='titulo'&&/^Libro 97\d{11}$/.test(F.titulo.value)))){F[k].value=d[k];c++}
+    if(puso&&puso.i!==i){for(const k in puso.v)if(F[k].value===puso.v[k])F[k].value='';if(puso.f&&foto===puso.f)foto=undefined;if(puso.u&&url===puso.u){url='';$('#f_url').value=''}}
+    if(!puso||puso.i!==i)puso={i,v:{}};
+    let c=0;for(const k of['titulo','autor','editorial','anio','paginas','sinopsis'])if(d[k]&&(!F[k].value.trim()||(k==='titulo'&&/^Libro 97\d{11}$/.test(F.titulo.value)))){F[k].value=d[k];puso.v[k]=F[k].value;c++}
     if(nuevo&&d.idioma)F.idioma.value=d.idioma;
-    if(!b.foto&&!foto&&!url&&(d.fotoBlob||d.portada)){if(d.fotoBlob)foto=d.fotoBlob;else{url=d.portada;$('#f_url').value=url}c++}
+    if(!b.foto&&!foto&&!url&&(d.fotoBlob||d.portada)){if(d.fotoBlob)foto=puso.f=d.fotoBlob;else{url=puso.u=d.portada;$('#f_url').value=url}c++}
     prev();n.textContent=c?'Datos encontrados. Repásalos antes de guardar.':'No hay nada nuevo que añadir.';
   };
   $('#bDatos').onclick=()=>datos();
