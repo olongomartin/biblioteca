@@ -455,3 +455,19 @@ def test_estanteria_con_placas_y_ficha(ctx, web):
 
 def test_sinopsis_sin_red_no_dice_que_no_existe(ctx, web):
     p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="G. H. Bayal", added=1)]); p.evaluate("pideJSON=async()=>{throw Error('red')};0"); p.click("[data-abre=b-1]"); p.wait_for_selector("text=no responden ahora"); assert p.evaluate("localStorage.getItem('biblioteca_buscados')") is None
+
+
+def test_inicio_siempre_a_la_vista_y_lista(ctx, web):
+    p = abre(ctx, web, [dict(id=f"b-{i}", titulo=f"Libro {i}", autor=f"Autor {i % 3}", added=i + 1) for i in range(30)])
+    p.click("#vList"); assert p.locator(".linea-l").count() == 30; p.select_option("#sort", "author"); assert p.locator(".tit-l").count() == 3
+    p.locator("[data-cicla=b-0]").click(); p.wait_for_function("books.find(b=>b.id==='b-0').estado==='leyendo'"); p.reload(); p.wait_for_selector(".linea-l"); assert p.get_attribute("#vList", "aria-pressed") == "true"
+    p.fill("#q", "libro"); p.evaluate("scrollTo(0,1200)"); p.wait_for_timeout(200); c, b = p.locator(".inicio").bounding_box(), p.locator(".barra").bounding_box(); assert -1 <= c["y"] and c["y"] + c["height"] <= b["y"] + 4
+    p.click(".inicio"); p.wait_for_function("scrollY===0"); assert p.input_value("#q") == ""
+    for u in ("digital/", "copia.html", "guia.html"):
+        p.goto(web + u); p.wait_for_timeout(300); p.evaluate("scrollTo(0,9999)"); p.wait_for_timeout(150); assert p.locator(".inicio").bounding_box()["y"] >= -1; p.click(".inicio"); p.wait_for_selector(".linea-l")
+
+
+def test_digitales_en_lista_e_inicio_desde_el_lector(ctx, web):
+    p = ctx.new_page(); p.goto(web + "digital/"); p.set_input_files("#pick", dict(name="Cuento.txt", mimeType="text/plain", buffer=("Érase una vez un texto de prueba. " * 200).encode())); p.click("[data-r=close]")
+    p.click("[data-a=lista]"); assert p.locator(".lineas .file").count() == 1; p.reload(); p.wait_for_selector(".lineas .file"); p.click(".lineas .go"); p.wait_for_selector("[data-r=look]")
+    p.click("[data-r=look]"); p.click(".rsheet [data-r=home]"); p.wait_for_selector("#addBtn"); assert "digital" not in p.url

@@ -146,6 +146,12 @@ async function entrega(nombre,blob){
 }
 function aspecto(){const p=prefs(),o=p.tema==='oscuro'||(p.tema!=='claro'&&matchMedia('(prefers-color-scheme:dark)').matches),r=document.documentElement;r.dataset.tema=o?'oscuro':'claro';r.dataset.theme=o?'dark':'light';r.dataset.letra=p.letra==='grande'?'grande':'normal'}
 aspecto();try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',aspecto)}catch(e){}
+/* La cabecera se queda arriba recogida: al bajar solo se ve la línea de las secciones, con la casita */
+addEventListener('DOMContentLoaded',()=>{
+  const h=document.querySelector('header'),n=h&&h.querySelector('nav');if(!n)return;
+  const mide=()=>{if(!n.offsetHeight)return;const s=document.documentElement.style,y=n.getBoundingClientRect().top-h.getBoundingClientRect().top;s.setProperty('--sube',-Math.floor(y)+'px');s.setProperty('--nav',Math.ceil(h.offsetHeight-y)+'px')};
+  mide();if(window.ResizeObserver)new ResizeObserver(mide).observe(h);
+});
 /* Al volver atrás, el navegador puede enseñar la página como estaba: se recarga para ver los datos de ahora */
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 return {ESTADOS,uid,llano,plural,abrePapel,abreVisor,pide,tx,lee,todos,SEGURA,lista,num,normaliza,separa,clave,parecido,provisional,leFalta,completa,relacion,indice,describeEd,hayEd,controlEd,conNota,isbn13,leeJSON,esPlantilla,mismo,tituloDe,ficheroDe,prefs,pref,borrados,anotaBorrado,olvidaBorrado,copiaVisor,anotaCopia,deja,recoge,hoy,entrega,aspecto};

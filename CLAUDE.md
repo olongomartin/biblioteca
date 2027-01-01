@@ -14,6 +14,7 @@
 - **Datos por ISBN** (`consulta()`): Open Library, Inventaire y, si falta título o autor, Citoid de Wikipedia. Después, la sinopsis: descripción de Open Library (solo párrafos en español) o la entrada de Wikipedia, que se marca con «(Wikipedia)». Lo que llega se enseña al momento con `avisa()`. Google Books solo con la clave de cada persona, guardada en su dispositivo (`P.google`); nunca en el código, las copias ni el chat. Muchos libros españoles salen sin autor o no salen.
 - **Fotos mezcladas:** `Lote.serie({files})` lee los códigos en el dispositivo y pasa el resto a `desde()` como portadas. Al arrastrar o pegar en la página se llama a `recibe()`.
 - **Ediciones** (`relacion()`, `indice()` en `datos.js`): mismo ISBN = la misma; ISBN, editorial o año distintos = otra, se añade aparte; sin datos = se pregunta con `controlEd()` (no importar, completar o añadir, con nota). Nunca se mezclan datos de dos ediciones sin preguntar.
+- **Inicio:** la casita (`.inicio`) va en la línea de secciones de las cuatro páginas, siempre a la vista; `datos.js` mide la cabecera (`--sube`, `--nav`). Una página nueva también la lleva.
 - **Huecos:** `Datos.leFalta()` dice qué falta. `creaCompletar()` prepara la lista para la IA; `ref` (el `id`) solo se acepta si el título o el ISBN cuadran.
 - **IA sin conexión directa:** `lote.js` prepara láminas numeradas e instrucciones, y casa la respuesta pegada por el campo `foto`. La app no llama a ninguna IA ni lleva claves.
 - `biblioteca_v1` (localStorage) es la versión 1: se lee una vez y no se borra.

@@ -36,7 +36,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
     <button class="btn" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-label="Más opciones">⋯</button>
     <div class="menu" id="menu" hidden></div>
   </div>
-</div><nav class="ancho pest" aria-label="Secciones"><a href="./" aria-current="page">En papel</a><a href="digital/">Digitales</a><a href="digital/#gratis">Libros gratis</a></nav></header>
+</div><nav class="ancho pest" aria-label="Secciones"><a class="inicio" href="./" aria-label="Inicio" title="Inicio"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 11.500L12 4l8.500 7.500M6 9.500V20h4.500v-5.500h3V20H18V9.500"/></svg></a><a href="./" aria-current="page">En papel</a><a href="digital/">Digitales</a><a href="digital/#gratis">Libros gratis</a></nav></header>
 
 <div class="barra"><div class="ancho">
   <label class="busca"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
@@ -54,7 +54,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
       <option value="recent">Recientes</option><option value="title">Por título</option><option value="author">Por autor</option>
       <option value="year">Por año</option><option value="rating">Mejor valorados</option><option value="place">Por ubicación</option>
     </select>
-    <div class="seg"><button id="vCards">Fichas</button><button id="vShelf">Estantería</button></div>
+    <div class="seg"><button id="vCards">Fichas</button><button id="vList">Lista</button><button id="vShelf">Estantería</button></div>
   </div>
 </div>
 <main class="ancho" id="lista"></main>
@@ -66,7 +66,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='5.0';
+const VERSION='5.1';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -142,7 +142,7 @@ function reduce(file,ancho=600){return new Promise((ok,mal)=>{
 })}
 
 /* ============ lista ============ */
-let vista=P.vista==='shelf'?'shelf':'cards', estado='', generos=new Set(), busca='';
+let vista=['shelf','list'].includes(P.vista)?P.vista:'cards', estado='', generos=new Set(), busca='';
 const todosGeneros=()=>[...new Set(books.flatMap(b=>b.generos))].sort((a,b)=>a.localeCompare(b,'es'));
 const prestados=()=>books.filter(b=>b.prestado).length;
 function filtra(){
@@ -174,7 +174,7 @@ function pinta(){
   $('#generos').hidden=gs.length<2;
   $('#generos').innerHTML=gs.map(g=>`<button class="chip" data-genero="${esc(g)}" aria-pressed="${generos.has(g)}">${esc(g)}</button>`).join('');
   $('#generos').scrollLeft=x;
-  $('#vCards').setAttribute('aria-pressed',vista==='cards');$('#vShelf').setAttribute('aria-pressed',vista==='shelf');
+  for(const [i,v] of VISTAS)$(i).setAttribute('aria-pressed',vista===v);
   pintaLista();pintaAvisos();
 }
 function pintaLista(){
@@ -186,6 +186,7 @@ function pintaLista(){
   else if(!l.length){const q=busca.trim();L.innerHTML=`<div class="vacio"><h2>${q?`No hay ningún libro con «${esc(q)}»`:'Ningún libro con esos filtros'}</h2><div>${q?'<button class="btn pri" data-hacer="nuevoBusca">Añadirlo</button>':''}<button class="btn" data-hacer="limpia">Quitar filtros</button></div></div>`}
   else if(vista==='cards')L.innerHTML='<ul class="fichas">'+l.map(b=>`<li class="ficha">${tapa(b)}<h3><button data-abre="${esc(b.id)}">${esc(b.titulo)}</button></h3><p>${esc(b.autor)}</p>${b.edicion?`<p>${esc(b.edicion)}</p>`:''}
     <div class="pie"><button class="est ${b.estado}" data-cicla="${esc(b.id)}" aria-label="Estado: ${ESTADOS[b.estado]}. Tocar para cambiar">${ESTADOS[b.estado]}</button>${b.prestado?`<span>Lo tiene ${esc(b.prestado)}</span>`:b.valoracion?`<span aria-label="${b.valoracion} de 5">${'★'.repeat(b.valoracion)}</span>`:''}</div></li>`).join('')+'</ul>';
+  else if(vista==='list')L.innerHTML=enLista(l);
   else{L.innerHTML=estanteria(l);repitePlacas()}
   const w=llano(busca).split(/\s+/).filter(Boolean),en=w.length?docs.filter(f=>{const t=llano(f.name+' '+(f.cat||''));return w.every(x=>t.includes(x))}).slice(0,12):[];
   if(en.length)L.insertAdjacentHTML('beforeend','<section class="endig"><h2>En digital</h2><ul class="filas">'+en.map(filaDoc).join('')+'</ul></section>');
@@ -194,6 +195,7 @@ function pintaLista(){
 /* Los ficheros de la otra sección: aquí solo se leen */
 let docs=[];
 const filaDoc=f=>`<li><a href="digital/#doc-${esc(f.id)}">${f.thumb?`<img src="${esc(f.thumb)}" alt="">`:`<span class="mini" style="--c:${PALETA[huella(f.name)%PALETA.length]}"></span>`}<span class="d">${esc(Datos.tituloDe(f)[0])}<small>${esc([f.kind||f.ext.toUpperCase(),f.done>=100?'leído':f.done?f.done+' %':'sin empezar'].join(', '))}</small></span></a></li>`;
+const VISTAS=[['#vCards','cards'],['#vList','list'],['#vShelf','shelf']];
 /* ---------- estantería ---------- */
 /* Según el orden, cada tramo lleva su placa en la balda: autor, letra, década, sitio o estrellas */
 const PLACA={author:b=>b.autor||'Sin autor',title:b=>(/[a-z]|\d/.exec(llano(b.titulo))||['·'])[0].toUpperCase().replace(/\d/,'0-9'),
@@ -204,9 +206,18 @@ function lomo(b,i,g){
   const apoya=i===g.length-1&&i>1&&h%3===0;
   return `<button class="lomo t${h%5} ${b.estado} ${b.prestado?'fuera':''} ${apoya?'apoya':''}" data-abre="${esc(b.id)}" aria-label="${esc(b.titulo)}${b.autor?', '+esc(b.autor):''}" style="--c:${colorDe(b)};width:${w}px;height:${alto}px"><span class="${w>=46?'dos':''}"><b>${esc(b.titulo)}</b>${w>=38&&b.autor?`<i>${esc(b.autor)}</i>`:''}</span></button>`;
 }
-function estanteria(l){
+function tramos(l){
   const f=PLACA[$('#sort').value], g=[];
   for(const b of l){const n=f?f(b):'',k=llano(n),u=g[g.length-1];if(u&&u.k===k)u.l.push(b);else g.push({k,n,l:[b]})}
+  return g;
+}
+/* En lista: una línea por libro, con el mismo reparto por tramos que la estantería */
+function enLista(l){
+  const porAutor=$('#sort').value==='author';
+  return tramos(l).map(x=>`${x.n?`<h2 class="tit-l">${esc(x.n)} <small>${x.l.length}</small></h2>`:''}<ul class="lineas">${x.l.map(b=>`<li class="linea-l">${tapa(b)}<div class="q"><h3><button data-abre="${esc(b.id)}">${esc(b.titulo)}</button></h3>${b.autor&&!porAutor?`<p>${esc(b.autor)}</p>`:''}</div><p class="e">${esc(Datos.describeEd({...b,isbn:''}))}</p><p class="u">${b.prestado?'Lo tiene '+esc(b.prestado):esc(b.ubicacion)}</p><p class="v" ${b.valoracion?`aria-label="${b.valoracion} de 5"`:''}>${'★'.repeat(b.valoracion||0)}</p><button class="est ${b.estado}" data-cicla="${esc(b.id)}" aria-label="Estado: ${ESTADOS[b.estado]}. Tocar para cambiar">${ESTADOS[b.estado]}</button></li>`).join('')}</ul>`).join('');
+}
+function estanteria(l){
+  const f=PLACA[$('#sort').value], g=tramos(l);
   return `<ul class="estanteria ${f?'placas':''}">`+g.map(x=>`<li class="tramo" ${x.n?`style="min-width:${Math.min(210,Math.round(x.n.length*7.3)+26)}px"`:''}>${x.l.map((b,i)=>`<div class="hueco">${lomo(b,i,x.l)}</div>`).join('')}${x.n?`<span class="placa" title="${esc(x.n)}">${esc(x.n)}</span>`:''}</li>`).join('')+'</ul>';
 }
 /* Un tramo que sigue en otra balda repite allí su placa */
@@ -725,7 +736,9 @@ let tB;$('#q').oninput=e=>{busca=e.target.value;clearTimeout(tB);tB=setTimeout(p
 $('#q').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 $('#sort').value=[...$('#sort').options].some(o=>o.value===P.orden)?P.orden:'recent';
 $('#sort').onchange=e=>{pref({orden:e.target.value});pintaLista()};
-$('#vCards').onclick=()=>{vista='cards';pref({vista});pinta()};$('#vShelf').onclick=()=>{vista='shelf';pref({vista});pinta()};
+for(const [i,v] of VISTAS)$(i).onclick=()=>{vista=v;pref({vista});pinta()};
+/* Inicio: todos los libros, sin búsqueda ni filtros y desde arriba */
+$('.inicio').onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();menu(false);HACER.limpia();scrollTo(0,0)};
 /* Una app instalada puede quedarse abierta días: al volver a ella se mira si hay versión nueva */
 let miradaV=Date.now();document.addEventListener('visibilitychange',async()=>{if(document.hidden||!navigator.onLine||Date.now()-miradaV<5*6e4||!/^https?:$/.test(location.protocol))return;miradaV=Date.now();
   try{const v=(/const VERSION='([^']+)'/.exec(await (await fetch('index.html',{cache:'no-cache'})).text())||[])[1];if(v&&v!==VERSION)di('Hay una versión nueva','Actualizar',()=>location.reload())}catch(e){}});
