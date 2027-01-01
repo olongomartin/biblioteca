@@ -15,7 +15,7 @@ async function busca({titulo,autor,isbn,editorial,google:clave,pide,consulta},ll
       const e=/^\/works\/OL\w+$/.test(o.key)?((await pide('https://openlibrary.org'+o.key+'/editions.json?limit=100').catch(()=>{mal++;return {}})).entries||[]):[];
       pon([...e.flatMap(x=>{const c=(x.covers||[]).find(n=>n>0);if(!c)return [];const su=i&&[...(x.isbn_13||[]),...(x.isbn_10||[])].some(n=>isbn13(n)===i),es=(x.languages||[]).some(l=>l.key==='/languages/spa'),ed=(x.publishers||[])[0]||'',casa=editorial&&ed&&(llano(ed).includes(llano(editorial))||llano(editorial).includes(llano(ed)));
         return [{mini:OLC(c,'M'),url:OLC(c,'L'),nota:su?'Tu edición':[ed,anioDe(x.publish_date)].filter(Boolean).join(', '),peso:(su?8:0)+(casa?3:0)+(es?2:0)}]}),
-        ...(o.cover_i?[{mini:OLC(o.cover_i,'M'),url:OLC(o.cover_i,'L'),nota:'',peso:0}]:[])]);
+        ...(o.cover_i&&!e.some(x=>(x.covers||[])[0]===o.cover_i)?[{mini:OLC(o.cover_i,'M'),url:OLC(o.cover_i,'L'),nota:'',peso:0}]:[])]);
     }));
   };
   const porIsbn=async()=>{if(!i||!consulta)return;const d=await consulta(i);if(d&&d.error)mal++;if(d&&d.portada)pon([{mini:d.portada,url:d.portada,nota:'Tu edición',peso:9}])};
