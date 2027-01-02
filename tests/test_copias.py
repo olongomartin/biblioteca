@@ -702,7 +702,7 @@ def test_la_portada_se_cambia_igual_en_digitales(ctx, web):
 
 def test_la_franja_del_reloj_sigue_al_lector(ctx, web):
     p = digitales(ctx, web, 2); que = lambda: p.evaluate("[document.querySelector('meta[name=theme-color]').content,document.documentElement.style.backgroundColor]"); p.click(".leer >> nth=0"); p.wait_for_selector(".rtext"); fondo = p.evaluate("getComputedStyle(document.querySelector('#reader')).backgroundColor"); assert que() == [fondo, fondo]
-    p.click("[data-r=flip]"); otro = p.evaluate("getComputedStyle(document.querySelector('#reader')).backgroundColor"); assert otro != fondo and que() == [otro, otro]; p.click("[data-r=close]"); p.wait_for_selector(".file"); assert que() == ["#1f3547", ""] and p.is_visible("header h1")
+    p.click("[data-r=flip]"); otro = p.evaluate("getComputedStyle(document.querySelector('#reader')).backgroundColor"); assert otro != fondo and que() == [otro, otro]; p.click("[data-r=close]"); p.wait_for_selector("#reader", state="hidden"); assert que() == ["#1f3547", ""] and p.is_visible("header h1")
 
 
 def test_leer_sin_barras(ctx, web):
@@ -717,3 +717,9 @@ def test_con_el_dedo_el_centro_oculta_las_barras(ctx, web):
     try:
         p = digitales(t, web, 2); p.tap(".leer >> nth=0"); p.wait_for_selector(".rtext"); p.touchscreen.tap(195, 350); p.wait_for_selector(".rbot", state="hidden"); p.tap("text=Dejarlas fijas"); p.wait_for_selector(".rbot"); p.touchscreen.tap(195, 350); p.touchscreen.tap(195, 350); p.wait_for_selector(".rbot")
     finally: t.close()
+
+
+def test_boton_de_ocultar_barras_y_colores(ctx, web):
+    p = digitales(ctx, web, 2); fondo = lambda s: p.evaluate("s=>getComputedStyle(document.querySelector(s)).backgroundColor", s); a = fondo(".leer"); p.click(".leer >> nth=0"); p.wait_for_selector(".rhint >> text=Ocultar o ver las barras"); p.click("[data-r=solo]"); assert not p.is_visible(".rbot") and not p.is_visible(".rhint")
+    p.mouse.click(370, 350); p.wait_for_timeout(300); p.mouse.click(195, 350); assert p.inner_text(".solo") == "Dejar fijas"; p.click(".solo"); assert p.is_visible(".rbot") and p.inner_text(".solo") == "Ocultar barras"; assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    p.click("[data-r=close]"); p.wait_for_selector(".leer.sigue-l"); assert fondo(".leer.sigue-l") != a and fondo(".leer:not(.sigue-l)") == a; p.click(".leer.sigue-l"); p.wait_for_selector(".rtext"); assert not p.is_visible(".rhint")

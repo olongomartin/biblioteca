@@ -27,3 +27,8 @@ html[data-letra]{font-size:16px}
 #menu .ficha-c>.lado-f{flex:none;width:7.2rem}@media(min-width:561px){#menu .ficha-c>.lado-f{width:9.5rem}}#menu .op-tapa button{min-height:2.2rem}
 /* Solo la página: sin barras, y al tocar salen por encima para que el texto no se mueva */
 #reader:is([data-bars=none],[data-bars=peek]){padding-bottom:max(12px,var(--foot))}#reader[data-bars=none] .rbot{display:none}#reader[data-bars=peek] .rbot{position:absolute;inset:auto 0 0;z-index:1;box-shadow:0 -6px 22px #0005}#reader[data-bars=none]~#toast{bottom:calc(30px + var(--foot))}
+/* Empezar, en azul; seguir, en dorado */
+.leer:not(.sigue-l),#menu .leer-l{background:var(--azul);border-color:var(--azul);color:var(--azul-t)}
+/* Encima de los botones, por dónde vas y el botón de ocultar; abajo del todo lo taparía la barra del iPhone */
+.rfoot{display:grid;grid-template-columns:minmax(6.4rem,1fr) minmax(0,auto) minmax(6.4rem,1fr);align-items:center}.rfoot .rat{grid-column:2}.solo{justify-self:end;min-height:34px;padding:0 10px;border:0;background:none;color:light-dark(#875b1d,#d9aa62);font-size:13px;font-weight:600;white-space:nowrap}.rbot{padding-bottom:max(4px,calc(var(--foot) - 12px))}
+.rhint{position:absolute;inset:var(--head) 0 0;z-index:1;display:flex;pointer-events:none;background:#101a26d9;color:#fff}.rhint[hidden]{display:none}.rhint span{flex:0 0 30%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;font-size:17px;line-height:1.35}.rhint span:nth-child(2),.rhint span:only-child{flex:1}.rhint span:nth-child(2){border-inline:1px dashed #ffffff70}.rhint b{font-size:14px;font-weight:400;color:#f0cf7c}
