@@ -631,3 +631,12 @@ def test_digitales_buscar_portada(ctx, web):
     p.set_viewport_size(dict(width=390, height=560)); assert p.evaluate("(e=>e.scrollHeight<=e.clientHeight+1)(document.querySelector('#menu .acting'))")
     p.click("[data-a=busca]"); assert p.input_value("#f_pt") == "Nemo 0" and p.input_value("#f_pa") == "Autor"; p.wait_for_selector("text=Búsqueda terminada"); assert p.is_visible("#pH"); p.click("[aria-label$=Otra]"); p.wait_for_selector("text=Esa web no deja"); p.click("[aria-label$=Una]"); p.wait_for_selector("text=Portada cambiada"); assert p.locator(".file .tapa img").count() == 1
     p.click("#toast button"); assert p.locator(".file .tapa img").count() == 0; p.click("[data-a=menu] >> nth=0"); p.click("[data-a=busca]"); p.click("text=Volver al documento"); p.wait_for_selector("#menu .ficha-d")
+
+
+@pytest.mark.parametrize("w", [320, 393, 1200])
+def test_misma_cabecera_en_papel_y_digital(ctx, web, w):
+    mide = """()=>[...document.querySelectorAll('header,header h1,header p,header .btn,.pest,.pest>*,.busca')].map(e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return [e.tagName==='BUTTON'&&e.closest('.pest')?'A':e.tagName,...(e.tagName==='P'||e.matches('.busca')?[r.x,r.y,r.height]:[r.x,r.y,r.width,r.height]).map(Math.round),c.color,c.fontSize,c.fontWeight,c.borderRadius,c.backgroundColor].join()})"""
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="X", sinopsis="s", added=1)]); p.set_viewport_size(dict(width=w, height=844)); a = p.evaluate(mide); d = digitales(ctx, web, 2, w=w); b = d.evaluate(mide)
+    q = lambda l: [x for x in l if not x.startswith("A,")]; assert q(a) == q(b); pos = lambda l: [x.split(",")[1:5] for x in l if x.startswith("A,")]; assert pos(a) == pos(b) and len(pos(a)) == 4
+    p.click("#menuBtn"); d.click("#menuBtn"); r = [x.evaluate("(r=>[r.x,r.y,r.width].map(Math.round))(document.querySelector('.menu').getBoundingClientRect())") for x in (p, d)]; assert r[0] == r[1]; assert d.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    d.click("text=Aspecto"); assert d.is_visible("#mas >> text=Claro") and d.evaluate("document.documentElement.dataset.tema") == "claro"; d.click("#mas >> text=Este dispositivo"); assert d.is_visible("#settings >> text=2 documentos") and not d.is_visible("#mas")

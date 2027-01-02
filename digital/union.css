@@ -1,16 +1,12 @@
 /* Los colores de la biblioteca sobre el visor. El lector conserva los suyos. */
 :root,:root[data-theme=light]{--bg:#ece3d2;--card:#f6f0e3;--ink:#23201a;--soft:#5b5246;--line:#c9bda3;--navy:#23201a;--red:#962d2d;--main:#875b1d;--on:#fffaf0;--hi:#f3dfae;--zone:#e0d4bc}
 :root[data-theme=dark]{--bg:#211c16;--card:#2b241c;--ink:#f0e7d6;--soft:#b9ab95;--line:#4b4032;--navy:#f0e7d6;--red:#f09a90;--main:#d9aa62;--on:#231a0c;--hi:#57461f;--zone:#342c22}
-header{color:#f2e6cc;padding:calc(14px + var(--head)) 0 0}header>:is(div,nav){max-width:1180px;padding-inline:max(18px,env(safe-area-inset-right))}header>div{gap:10px}header .tools{gap:10px}header .tools .main{background:#dba850;border-color:#dba850;color:#1f2a33;border-radius:9px;font-weight:600}
-header h1{font-size:1.5rem}header p{font-size:1rem;line-height:1.45}#shelf{max-width:1180px;padding-inline:max(18px,env(safe-area-inset-right))}
-.tabs :is(button,a){flex:none;display:flex;align-items:center;min-height:44px;color:#c3cdd6;padding:6px 0}.tabs{overflow-x:auto;scrollbar-width:none;padding-bottom:0}.tabs::-webkit-scrollbar{display:none}
-.bare header,header{padding-bottom:0}
+/* La cabecera es la de papel: está en estilo.css */
+header{padding-top:calc(14px + var(--head))}header .btn{padding:0 1rem;font-weight:400}header .btn.pri{font-weight:600}
+#shelf{max-width:1180px;padding-inline:max(18px,env(safe-area-inset-right))}
 .paper{list-style:none;margin:0;padding:0}.paper a{display:block;padding:10px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.paper b{display:block;font-weight:600}.paper small{color:var(--soft);font-size:14px}
 html[data-letra=grande] #shelf{zoom:1.16}
-@media(max-width:560px){header h1{font-size:1.3rem}}
 .bare #shelf{padding-top:16px}
-header{position:sticky;top:var(--sube,0px);z-index:21}
-.tabs .inicio{justify-content:center;width:44px;padding:0;margin:0 -11px 0 -10px;border:0;color:#f2e6cc}
 /* Las mismas vistas que en papel. La letra grande va con zoom, no con rem */
 html[data-letra]{font-size:16px}
 .mia .barra{padding:12px 0 8px}.mia .busca input{border:0;background:none;padding:0;min-height:0;height:2.75rem;font-size:1rem}.mia .busca .ic{width:18px;height:18px;color:var(--tinta2)}
@@ -26,3 +22,4 @@ html[data-letra]{font-size:16px}
 /* Buscar portada y varios a la vez: mismas piezas que en papel */
 #pZ .dos .btn,#pZ .linea .btn{display:inline-flex;align-items:center;justify-content:center}#pZ .tapas button{min-height:0;border-radius:4px}.varios{display:block}.varios .campo input{font-size:16px}
 #selB button:not(.enl){border-radius:9px}#selB .peligro{color:var(--red)}body.sel #shelf{padding-bottom:190px}body.sel #toast{bottom:calc(140px + var(--foot))}
+.menu button{min-height:0}.mia .aviso{margin:4px 0 10px}.mia .aviso .btn{padding:0 1rem}

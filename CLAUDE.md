@@ -23,6 +23,7 @@
 - **Buscar portada** (`portadas.js`, común a papel y digital): ediciones de Open Library, la del ISBN y Google con clave. Si la web deja, se guarda la imagen; si no, el enlace. Google Imágenes solo se abre aparte: no se lee.
 - **Sinopsis, segunda búsqueda** (`sinopsisPosibles()`): obras y ediciones de Open Library (también por el título traducido), Wikipedia en español y en el idioma del libro, Inventaire y Google con clave. Solo se pone sola si es `seguro` (título, autor e idioma); las demás se preguntan en el propio libro (`ofreceSinopsis()`) o se eligen en `eligeSinopsis()`, donde también se puede pegar. `hastaSegura()` corta la búsqueda: 2 s después de una segura, 15 s como mucho. Lo que ya se ve en la lista no se reordena.
 - **Vistas iguales en papel y digital:** lo común (tramos, estantería, ficha al señalar) está en `vistas.js`, y los estilos en `estilo.css`, que `digital/` también carga, antes que `style.css` y `union.css`. Un cambio de aspecto se hace ahí, no dos veces.
+- **Cabecera:** la misma en papel y digital: mismas clases y estilos en `estilo.css`, con el menú ⋯. Una prueba compara las medidas.
 - **Recorte:** `recorte.js`, común a papel y digital. Propone las esquinas solo si el fondo es liso.
 - **Huecos:** `Datos.leFalta()` dice qué falta. `creaCompletar()` prepara la lista para la IA; `ref` (el `id`) solo se acepta si el título o el ISBN cuadran.
 - **IA sin conexión directa:** `lote.js` prepara láminas numeradas e instrucciones, y casa la respuesta pegada por el campo `foto`. La app no llama a ninguna IA ni lleva claves.
