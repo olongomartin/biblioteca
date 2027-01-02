@@ -286,3 +286,5 @@ header #copiaBtn{display:inline-flex;align-items:center;gap:6px;padding:0 .75rem
 .menu .cop2 b{display:block;font-weight:600;color:var(--tinta)}.menu .cop2 small{display:block;font-size:.88rem;line-height:1.35}
 /* Grupos que se despliegan al revisar una copia */
 .cab-l .pliega{display:flex;align-items:center;gap:8px;color:var(--tinta);font:inherit;text-align:left}.pliega::before{content:"";flex:none;border:5px solid transparent;border-left:7px solid var(--laton);border-right:0;transition:transform .15s}.pliega[aria-expanded=true]::before{transform:rotate(90deg)}.pliega span{color:var(--tinta2);font-family:Cabin,sans-serif;font-size:1rem}
+
+.puntos{margin:0;padding-left:22px;max-width:62ch}.puntos li{margin:6px 0}

@@ -51,11 +51,11 @@ function amplia(el,titulo){
 /* El botón Copia de la cabecera: llevarse todo en un archivo, o traer el de otro dispositivo. Lo demás está en copia.html */
 function copia(raiz){
   const b=document.querySelector('#copiaBtn'),m=document.querySelector('#copiaMenu'),op=(k,t,s)=>`<button data-copia="${k}"><span class="cop2"><b>${t}</b><small>${s}</small></span></button>`;
-  m.innerHTML=op('todo','Exportar todo','Un archivo con todos tus libros y documentos')+op('trae','Importar','Abre el archivo de otro dispositivo. No repite lo que ya tienes')+'<hr>'+op('mas','Más opciones','Solo una parte, solo los cambios, Excel o tu IA')+'<input type="file" id="copiaFich" multiple hidden>';
+  m.innerHTML=(Datos.DRIVE?op('guarda','Guardar en Drive','Deja ahí la copia de este dispositivo')+op('baja','Traer de Drive','Lo que hayas guardado desde los demás')+'<hr>':'')+op('todo','Exportar todo','Un archivo con todos tus libros y documentos')+op('trae','Importar','Abre el archivo de otro dispositivo. No repite lo que ya tienes')+'<hr>'+op('mas','Más opciones','Solo una parte, solo los cambios, Excel o tu IA')+'<input type="file" id="copiaFich" multiple hidden>';
   const f=m.querySelector('input'),pon=si=>{m.hidden=!si;b.setAttribute('aria-expanded',!!si)};
   b.onclick=()=>pon(m.hidden);document.addEventListener('click',e=>{if(!m.hidden&&!e.composedPath().includes(b.parentNode))pon(false)});
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!m.hidden){pon(false);b.focus()}});
-  m.onclick=e=>{const k=e.target.closest('[data-copia]')?.dataset.copia;if(!k)return;if(k==='trae')return f.click();pon(false);location.href=raiz+'copia.html'+(k==='todo'?'?todo':'')};
+  m.onclick=e=>{const k=e.target.closest('[data-copia]')?.dataset.copia;if(!k)return;if(k==='trae')return f.click();pon(false);location.href=raiz+'copia.html'+({todo:'?todo',guarda:'?drive=guarda',baja:'?drive=trae'}[k]||'')};
   f.onchange=async()=>{const l=[...f.files];f.value='';if(!l.length)return;const t=m.querySelector('[data-copia=trae] small');t.textContent='Abriendo…';
     /* Una copia enorme no se pasa de una página a otra: se abre allí directamente */
     if(l.reduce((s,x)=>s+x.size,0)<2e8)try{await Datos.deja('copia',l);location.href=raiz+'copia.html?abrir';return}catch(e){console.error(e)}

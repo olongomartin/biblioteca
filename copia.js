@@ -21,12 +21,16 @@ const titulo=(t,x)=>t==='papel'?[x.titulo,x.autor]:[tituloDe(x)[0],[x.kind||KIND
 
 /* ---------- Pantalla de inicio ---------- */
 function inicio(aviso=''){
+  traidas=null;
   const p=Datos.prefs(), peso=docs.reduce((s,f)=>s+f.size,0), total=libros.length+docs.length, cv=Datos.copiaVisor();
   const t=Math.min(p.copia||0,docs.length?cv:Infinity), cambios=(p.cambios||0)+docs.filter(f=>f.added>cv).length;
   pon(`${aviso?`<p class="aviso" role="status">${esc(aviso)}</p>`:''}${MAL}<h2>En este dispositivo</h2>
   <table class="cuadro"><tr><td>Libros en papel</td><td>${libros.length.toLocaleString('es')}</td></tr><tr><td>Documentos digitales</td><td>${docs.length.toLocaleString('es')}${peso?', '+tam(peso):''}</td></tr>
   <tr><td>Última copia completa</td><td>${t?esc(cuando(t)):'Ninguna'}</td></tr>${t&&cambios?`<tr><td>Cambios desde entonces</td><td>${cambios.toLocaleString('es')}</td></tr>`:''}</table>
   <p class="nota"><a href="guia.html#dispositivos">Cómo usarla en varios dispositivos</a></p>
+  ${Datos.DRIVE?`<h2>Google Drive</h2><p>Una carpeta en tu Drive con la copia de cada dispositivo.${Drive.yo().correo?` Cuenta: ${esc(Drive.yo().correo)}. <button class="enl" id="dSal" style="min-height:0;padding:0">Quitar</button>`:''}</p>
+  <button class="opcion" id="dGuarda" ${total?'':'disabled'}>${ICO.sal}<span><b>Guardar en Drive</b><small>Sustituye la copia anterior de este dispositivo</small></span></button>
+  <button class="opcion" id="dTrae">${ICO.entra}<span><b>Traer de Drive</b><small>Lo que hayas guardado desde los demás</small></span></button>`:''}
   <h2>Exportar</h2><p>Crea un archivo para guardarlo o pasarlo a otro móvil u ordenador.</p>
   <button class="opcion" id="xTodo" ${total?'':'disabled'}>${ICO.sal}<span><b>Copia de todo</b><small>Libros, documentos, portadas, notas, marcadores y por dónde vas</small></span></button>
   ${t&&cambios?`<button class="opcion" id="xCambios">${ICO.mas}<span><b>Solo los cambios</b><small>Lo añadido o cambiado desde la última copia completa. Para poner al día otro dispositivo</small></span></button>`:''}
@@ -37,6 +41,7 @@ function inicio(aviso=''){
   <button class="opcion" id="xPega">${ICO.pega}<span><b>Pegar texto</b><small>La respuesta de Claude u otra IA, copiada del chat</small></span></button>
   <button class="opcion" id="xPlant">${ICO.hoja}<span><b>Plantilla para tu IA</b><small>Para que ChatGPT, Claude u otra te prepare el archivo a partir de tus fotos</small></span></button>
   ${huecos().length?`<button class="opcion" id="xComp">${ICO.varita}<span><b>Completar huecos con tu IA</b><small>${plural(huecos().length,'libro','libros')} sin autor, género o sinopsis. No hacen falta fotos</small></span></button>`:''}`);
+  if($('#dTrae')){$('#dGuarda').onclick=()=>drive('guarda');$('#dTrae').onclick=()=>drive('trae')}if($('#dSal'))$('#dSal').onclick=()=>{Drive.olvida();inicio('Este dispositivo ya no recuerda tu cuenta. Las copias siguen en tu Drive.')};
   if($('#xComp'))$('#xComp').onclick=()=>completar();
   $('#xPlant').onclick=()=>plantilla();$('#xPega').onclick=pega;if($('#xCambios'))$('#xCambios').onclick=()=>prepara(new Set(libros.filter(b=>b.mod>t).map(b=>b.id)),new Set(docs.filter(f=>Math.max(f.mod||0,f.added||0)>t).map(f=>f.id)),false,'Biblioteca cambios');
   $('#xTodo').onclick=()=>exportaTodo();
@@ -314,7 +319,7 @@ async function abreCopias(files,pegado){
     if(T.papel.length+T.digital.length){inicio();return mal('Has elegido copias y documentos a la vez. Ábrelos por separado.')}
     try{await Datos.deja('subir',T.otros);location.href='digital/?subir'}catch(e){inicio();mal('No se han podido abrir. Puede que falte espacio.')}return;
   }
-  const filas=await mismoFichero(compara(T));if(!w.vivo())return;if(!filas.length){inicio();return mal('Esa copia está vacía.')}
+  const filas=await mismoFichero(compara(T));if(!w.vivo())return;if(traidas&&filas.length&&filas.every(f=>f.est==='igual'))Drive.anotaVistas(traidas);if(!filas.length){inicio();return mal('Esa copia está vacía.')}
   revisa(filas,T);
 }
 async function revisa(filas,T,modo='inc'){
@@ -338,6 +343,53 @@ function revisaTotal(filas,T,cambia,ata){
   const a=$('#antes');if(a)a.onclick=async()=>{a.disabled=true;a.textContent='Preparando…';try{const r=await crea(new Set(libros.map(b=>b.id)),new Set(docs.map(f=>f.id)),undefined,true);a.textContent='Guardar';a.disabled=false;a.onclick=async()=>{if(await entrega(`Biblioteca antes de importar ${hoy()}.zip`,r.blob))a.textContent='Copia guardada'}}catch(e){console.error(e);a.textContent='No se ha podido'}};
   $('#va').onclick=()=>{if(sobra.length&&!confirm(`Se eliminarán ${plural(sobra.length,'elemento','elementos')} de este dispositivo que no están en la copia. No se puede deshacer. ¿Seguir?`))return;importa(pone,filas,T.fecha,sobra)};
 }
+/* ---------- Google Drive ---------- */
+const DMAL={red:'Se ha cortado la conexión. Prueba otra vez.',lleno:'No queda espacio en tu Google Drive.',permiso:'No has dado permiso, así que no se ha guardado ni traído nada.',apagado:'Falta activar Google Drive en el proyecto de Google de esta app.',falta:'Esa copia ya no está en Drive.',vuelta:'La entrada en Google ha caducado. Prueba otra vez.',google:'Google no ha respondido bien. Prueba dentro de un rato.'};
+let traidas=null;
+function drive(que,seguro){
+  if(!Datos.DRIVE)return inicio();if(!navigator.onLine){inicio();return mal('Hace falta conexión para usar Drive.')}
+  if(que==='guarda'&&!libros.length&&!docs.length){inicio();return mal('Aún no hay nada que guardar en este dispositivo.')}
+  if(Drive.dentro())return que==='guarda'?aDrive(seguro):deDrive();
+  const d=Drive.yo();if(d.correo)return Drive.entra(que);
+  /* La primera vez se explica antes de salir a Google */
+  pon(`<h2>Conectar con Google Drive</h2><p>La app crea en tu Drive una carpeta, «Mi biblioteca», con la copia de cada dispositivo.</p>${MAL}
+    <ul class="puntos"><li>Solo ve los archivos que crea ella. El resto de tu Drive, no.</li><li>Usa la misma cuenta de Google en todos tus dispositivos.</li><li>Nada se sube solo: cuando tú pulses «Guardar en Drive».</li></ul>
+    <div class="campo" style="margin-top:14px"><label for="dNom">Nombre de este dispositivo</label><input id="dNom" maxlength="40" value="${esc(d.nombre)}" autocomplete="off"></div>
+    <div class="pie-f"><button class="btn" id="atras">Volver</button><button class="btn pri fin" id="dVa">Continuar con Google</button></div>`);
+  $('#atras').onclick=()=>inicio();$('#dVa').onclick=()=>{Drive.yo({nombre:$('#dNom').value.trim()||d.nombre});Drive.entra(que)};
+}
+function malDrive(e,que,w){
+  console.error(e);if(!w.vivo()&&e.drive!=='cancelado')return;if(e.drive==='caducado'){Drive.sal();return Drive.entra(que)}
+  if(e.drive==='cancelado')return;inicio();mal(DMAL[e.drive]||(e.message==='zip too big'?'Son más de 4 GB. Usa «Elegir qué exportar».':'No se ha podido. Lo que tienes aquí sigue igual.'));
+}
+async function aDrive(seguro){
+  const w=trabajo('Guardando en Drive'),ini=Date.now();
+  try{
+    await Drive.correo();const mia=(await Drive.copias()).find(c=>c.mia),n=libros.length+docs.length;if(!w.vivo())return;
+    /* Si aquí falta casi todo, puede que se hayan perdido los datos: no se pisa la copia buena sin preguntar */
+    if(mia&&!seguro&&mia.n>=10&&n<mia.n/2){
+      pon(`<h2>Aquí hay mucho menos</h2><p>La copia de este dispositivo en Drive, del ${esc(cuando(mia.cuando))}, tiene <b>${mia.n} elementos</b>. Ahora aquí hay <b>${n}</b>. Si no has borrado libros a propósito, trae antes esa copia.</p><div class="pie-f"><button class="btn" id="atras">Volver</button><button class="btn peligro" id="dPisa">Sustituirla</button><button class="btn pri fin" id="dRec">Traer la de Drive</button></div>`);
+      $('#atras').onclick=()=>inicio();$('#dPisa').onclick=()=>drive('guarda',true);$('#dRec').onclick=()=>deDrive();return}
+    const r=await crea(new Set(libros.map(b=>b.id)),new Set(docs.map(f=>f.id)),{vivo:w.vivo,di:(s,x)=>w.di(s,x*.5)},true);if(!r||!w.vivo())return;
+    w.di('Subiendo a Drive…',.5);await Drive.guarda(r.blob,n,mia&&mia.id,{vivo:w.vivo,sube:x=>w.di(`Subiendo a Drive: ${Math.round(x*100)} %`,.5+x/2)});if(!w.vivo())return;
+    if(!r.falta.length)Datos.anotaCopia(ini);inicio(`Guardado en Drive como «Copia de ${Drive.yo().nombre}», ${tam(r.blob.size)}. En el otro dispositivo, pulsa Copia y «Traer de Drive».`);if(r.falta.length)mal('No se ha podido incluir: '+r.falta.join(', '));
+  }catch(e){malDrive(e,'guarda',w)}
+}
+async function deDrive(){
+  const w=trabajo('Mirando tu Drive');let l;
+  try{await Drive.correo();l=await Drive.copias()}catch(e){return malDrive(e,'trae',w)}if(!w.vivo())return;
+  if(!l.length){inicio();return mal('Aún no hay copias en tu Drive. Entra en el otro dispositivo y pulsa Copia y «Guardar en Drive». Tiene que ser con la misma cuenta.')}
+  const v=Drive.vistas(), vacio=!libros.length&&!docs.length, nuevas=l.filter(c=>v[c.id]!==c.version&&(!c.mia||vacio));
+  /* Si solo hay una cosa que traer, no se pregunta cuál */
+  if(l.length===1&&nuevas.length===1)return bajaDrive(nuevas,w);
+  casillas('<h2>Copias en tu Drive</h2><p>Hay una por dispositivo. Están marcadas las que aún no has traído. Antes de guardar nada verás qué traen.</p>',
+    [{nombre:'Dispositivos',filas:l.map(c=>({k:c.id,t:c.nombre+(c.mia?' (este dispositivo)':''),s:[cuando(c.cuando),c.n&&plural(c.n,'elemento','elementos'),tam(c.tam),v[c.id]===c.version&&'ya la trajiste'].filter(Boolean).join(', '),on:nuevas.includes(c)}))}],
+    n=>n>1?`Traer ${n}`:'Traer',on=>bajaDrive(l.filter(c=>on.has(c.id))),()=>inicio());
+}
+async function bajaDrive(l,w=trabajo('Trayendo de Drive')){
+  const fs=[];try{for(const [i,c] of l.entries()){w.di(`Bajando «${c.nombre}»…`,i/l.length);fs.push(await Drive.baja(c,{vivo:w.vivo,sube:x=>w.di(`Bajando «${c.nombre}»: ${Math.round(x*100)} %`,(i+x)/l.length)}))}}catch(e){return malDrive(e,'trae',w)}
+  if(!w.vivo())return;traidas=l;await abreCopias(fs);
+}
 async function importa(l,todas,fecha,sobra){
   const vacia=!libros.length&&!docs.length, w=trabajo('Importando'), falla=[], hecho=[];let n=0,act=0,lleno=false,hechos=0;
   for(const f of l){
@@ -349,6 +401,7 @@ async function importa(l,todas,fecha,sobra){
   /* Lo que sobra se quita al final, y solo si todo lo demás ha entrado bien */
   let quita=0;if(sobra&&!falla.length&&w.vivo())for(const [t,x] of sobra){await tx(t==='papel'?P:V,t==='papel'?['libros','fotos']:['meta','data'],(a,b)=>{a.delete(x.id);b.delete(x.id);if(t!=='papel')b.delete(x.id+':ocr')});quita++}
   await relee();
+  if(traidas&&!falla.length&&w.vivo())Drive.anotaVistas(traidas);traidas=null;
   if((vacia||(sobra&&fecha))&&!falla.length&&fecha&&(sobra||l.length===todas.length))Datos.anotaCopia(Date.now());else Datos.pref({cambios:(Datos.prefs().cambios||0)+n+act});
   try{navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   const cortada=!w.vivo();
@@ -367,6 +420,7 @@ addEventListener('paste',e=>{if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||!e.
 (async()=>{
   try{[P,V]=await Promise.all([Datos.abrePapel(),Datos.abreVisor()]);await relee()}catch(e){console.error(e);pon('<p class="aviso mal">Este navegador no deja leer tus datos. Abre la app en una ventana normal, no privada.</p>');return}
   const q=new URLSearchParams(location.search), h=location.hash;if(location.search||h)history.replaceState(null,'',location.pathname);
+  const g=Datos.DRIVE&&Drive.vuelve(h);if(g){if(g.error){inicio();return mal(DMAL[g.error])}return drive(g.accion)}if(q.has('drive'))return drive(q.get('drive')==='guarda'?'guarda':'trae');
   if(q.has('abrir')){const f=await Datos.recoge('copia').catch(()=>[]);if(f.length){inicio();return abreCopias(f)}}
   if(q.has('todo'))return exportaTodo(true);if(q.has('grande')){inicio('Esa copia es muy grande. Ábrela desde aquí, en «Abrir una copia».');return $('#importar').scrollIntoView()}
   if(q.has('plantilla'))return plantilla(matchMedia('(pointer:coarse)').matches?'texto':'archivo');if(q.has('pegar'))return pega();if(q.has('completar')){const u=q.get('completar');return completar(0,libros.some(b=>b.id===u&&Datos.leFalta(b).length)?u:undefined)}
