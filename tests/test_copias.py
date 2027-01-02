@@ -667,3 +667,27 @@ def test_los_controles_caben_en_una_linea(ctx, web, w):
         assert x.get_by_role("button", name="Estantería").count() == 1
     p.select_option("#sort", "author"); p.click("#vShelf"); t = p.evaluate("[...document.querySelectorAll('.tramo')].map(e=>Math.round(e.getBoundingClientRect().top))"); assert t[0] == t[1] and t[2] == t[3]
     p.evaluate("ver('b-1')"); a = p.evaluate("[...document.querySelectorAll('.op-tapa>*')].map(e=>Math.round(e.getBoundingClientRect().height))"); assert len(set(a)) == 1 and p.is_visible("text=1990, 200 páginas"); p.click(".cerrar"); p.evaluate("resumen('2027')"); assert p.locator(".leidas li").count() == 4; p.click(".leidas button >> nth=0"); assert p.is_visible(".ficha-c")
+
+
+def test_pagina_por_la_que_vas(ctx, web):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="X", sinopsis="s", paginas=200, estado="leyendo", added=1)]); p.click("[data-abre=b-1]"); p.fill("#fPag", "50"); p.press("#fPag", "Enter"); p.wait_for_selector("text=de 200, el 25 %"); p.click("#edita"); p.click("#bGuarda"); p.wait_for_function("books[0].pagina===50&&document.querySelector('#velo').hidden||document.querySelector('.ficha-c')")
+    p.reload(); p.wait_for_selector(".ficha .track"); assert p.is_visible(".pie >> text=25 %"); p.click("[data-abre=b-1]"); p.fill("#fPag", "200"); p.press("#fPag", "Enter"); p.wait_for_selector("#fLeido"); assert p.evaluate("[books[0].estado,books[0].pagina,books[0].leidoEl===hoyISO()]") == ["leido", None, True]
+    p.click("#tostada button"); p.wait_for_selector("#fPag"); assert p.input_value("#fPag") == "50" and p.evaluate("books[0].leidoEl") == ""
+
+
+def test_lecturas_con_digitales(ctx, web):
+    p = digitales(ctx, web, 3); p.select_option("#order", "name")
+    for i in (0, 1): p.click(f"[data-a=menu] >> nth={i}"); p.click("[data-a=leido]"); p.wait_for_selector("#m-read"); p.click("#menu .top [data-a=end]")
+    q = abre(ctx, web, [dict(id="b-1", titulo="Nemo 1 - Autor", autor="Y", sinopsis="s", paginas=90, estado="leido", leidoEl=p.evaluate("Datos.hoy()"), added=1)]); q.reload(); q.wait_for_function("docs.length===3"); q.evaluate("resumen()"); assert "2 libros y 90 páginas" in q.inner_text(".grande") and q.locator(".leidas a").count() == 1
+    q.click(".leidas a"); q.wait_for_selector("#menu #m-read"); q.fill("#m-read", "2024-05-06"); q.goto(web + "copia.html"); q.wait_for_function("window.Copia"); j = q.evaluate("""async()=>{await Copia.relee();const r=await Copia.crea(new Set(),new Set(Copia.datos().docs.map(d=>d.id)),{vivo:()=>true,di(){}},true),T=await Copia.leeCopias([new File([r.blob],'c.zip')]);return T.digital.map(x=>x.m.leidoEl||'').sort()}"""); assert j[0] == "" and j[1] == "2024-05-06"
+    p.reload(); p.wait_for_selector(".file"); p.click("[data-a=menu] >> text=Nemo 0"); p.click("[data-a=sinleer]"); p.wait_for_selector("#m-read", state="detached")
+
+
+TIRA = """([s,d,pasos])=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),x=r.x+20,y=r.y+10,T=(k,v)=>{const t=new Touch({identifier:1,target:e,clientX:x,clientY:v});e.dispatchEvent(new TouchEvent(k,{bubbles:true,cancelable:true,touches:k==='touchend'?[]:[t],changedTouches:[t]}))};T('touchstart',y);for(let i=1;i<=pasos;i++)T('touchmove',y+d*i/pasos);T('touchend',y+d)}"""
+
+
+def test_cerrar_deslizando(ctx, web):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="X", sinopsis="Larga. " * 400, added=1)]); p.set_viewport_size(dict(width=390, height=700)); ab = lambda: p.evaluate("!document.querySelector('#velo').hidden")
+    p.click("[data-abre=b-1]"); p.evaluate(TIRA, [".ficha-c h2", -200, 5]); assert ab(); p.evaluate("document.querySelector('#velo').scrollTop=300"); p.evaluate(TIRA, [".ficha-c h2", 200, 5]); assert ab(); p.evaluate("document.querySelector('#velo').scrollTop=0"); p.evaluate(TIRA, [".ficha-c h2", 200, 5]); assert not ab()
+    p.click("[data-abre=b-1]"); p.click("#edita"); p.fill("#f_titulo", "Otro"); p.once("dialog", lambda d: d.dismiss()); p.evaluate(TIRA, [".hoja-c h2", 200, 5]); assert ab() and p.input_value("#f_titulo") == "Otro"; p.wait_for_function("!document.querySelector('#hoja').style.transform")
+    d = digitales(ctx, web, 2); d.click("[data-a=menu] >> nth=0"); d.evaluate(TIRA, ["#menu h2", 200, 5]); assert not d.is_visible("#menu"); d.click("[data-a=menu] >> nth=0"); assert d.is_visible("#menu") and not d.evaluate("document.querySelector('#menu').style.transform")

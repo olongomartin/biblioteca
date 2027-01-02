@@ -68,7 +68,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="recorte.js"></script><script defer src="portadas.js"></script><script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='7.6';
+const VERSION='7.7';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -134,7 +134,9 @@ const COLOR={'Novela':'#2c4a63','Intriga':'#7a2e2e','Memoria histórica':'#5b3a2
 const PALETA=['#2c4a63','#7a2e2e','#5b3a2e','#6a5128','#3c5640','#5a4a73','#445a5e','#7a5a2a','#33505a','#6b3550','#4d5a2c','#4a463d'];
 const {huella,esconde}=Vistas;
 const colorDe=b=>b.color||COLOR[b.generos[0]]||PALETA[huella(b.generos[0]||b.titulo)%PALETA.length];
-const tapa=(b,directa)=>`<span class="tapa" style="--c:${colorDe(b)}"><span class="tt"><b>${esc(b.titulo)}</b><i>${esc(b.autor)}</i></span>${directa?`<img src="${esc(directa)}" alt="">`:b.foto?`<img data-foto="${esc(b.id)}" alt="">`:b.portada?`<img src="${esc(b.portada)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span>`;
+/* Por dónde va, en tanto por ciento: solo mientras se lee */
+const va=b=>b.estado==='leyendo'&&b.pagina&&b.paginas?Math.max(1,Math.min(99,Math.round(b.pagina/b.paginas*100))):0;
+const tapa=(b,directa)=>`<span class="tapa" style="--c:${colorDe(b)}"><span class="tt"><b>${esc(b.titulo)}</b><i>${esc(b.autor)}</i></span>${directa?`<img src="${esc(directa)}" alt="">`:b.foto?`<img data-foto="${esc(b.id)}" alt="">`:b.portada?`<img src="${esc(b.portada)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}${va(b)?`<span class="track"><i style="width:${va(b)}%"></i></span>`:''}</span>`;
 
 /* Reduce la foto y la devuelve como JPEG */
 function reduce(file,ancho=600){return new Promise((ok,mal)=>{
@@ -188,7 +190,7 @@ function pintaLista(){
   if(!books.length)L.innerHTML=`<div class="vacio"><h2>Tu estantería está vacía</h2><p>Añade tu primer libro con el código de barras o a mano. Si ya tenías una copia de tu biblioteca, recupérala.</p><div><button class="btn pri" data-hacer="escanea">Escanear un libro</button><button class="btn" data-hacer="nuevo">Escribirlo a mano</button><button class="btn" data-hacer="copia">Recuperar una copia</button><button class="btn" data-hacer="guia">Ver la guía</button></div></div>`;
   else if(!l.length){const q=busca.trim();L.innerHTML=`<div class="vacio"><h2>${q?`No hay ningún libro con «${esc(q)}»`:filtrado?'Ningún libro con esos filtros':'Todavía no tienes libros. Los que quieres están en «Lo quiero»'}</h2><div>${q?'<button class="btn pri" data-hacer="nuevoBusca">Añadirlo</button>':''}${filtrado?'<button class="btn" data-hacer="limpia">Quitar filtros</button>':'<button class="btn" data-estado="deseo">Ver lo que quiero</button>'}</div></div>`}
   else if(vista==='cards')L.innerHTML='<ul class="fichas">'+l.map(b=>`<li class="ficha">${tapa(b)}<h3><button data-abre="${esc(b.id)}">${esc(b.titulo)}</button></h3><p>${esc(b.autor)}</p>${b.edicion||b.serie?`<p>${esc([serieDe(b),b.edicion].filter(Boolean).join(', '))}</p>`:''}
-    <div class="pie"><button class="est ${b.estado}" data-cicla="${esc(b.id)}" aria-label="${b.estado==='deseo'?'Lo quiero. Tocar si ya lo tienes':`Estado: ${ESTADOS[b.estado]}. Tocar para cambiar`}">${ESTADOS[b.estado]}</button>${b.prestado?`<span>Lo tiene ${esc(b.prestado)}</span>`:b.valoracion?`<span aria-label="${b.valoracion} de 5">${'★'.repeat(b.valoracion)}</span>`:''}</div></li>`).join('')+'</ul>';
+    <div class="pie"><button class="est ${b.estado}" data-cicla="${esc(b.id)}" aria-label="${b.estado==='deseo'?'Lo quiero. Tocar si ya lo tienes':`Estado: ${ESTADOS[b.estado]}. Tocar para cambiar`}">${ESTADOS[b.estado]}</button>${b.prestado?`<span>Lo tiene ${esc(b.prestado)}</span>`:b.valoracion?`<span aria-label="${b.valoracion} de 5">${'★'.repeat(b.valoracion)}</span>`:va(b)?`<span>${va(b)} %</span>`:''}</div></li>`).join('')+'</ul>';
   else if(vista==='list')L.innerHTML=enLista(l);
   else{L.innerHTML=estanteria(l);Vistas.repite()}
   const w=llano(busca).split(/\s+/).filter(Boolean),en=w.length?docs.filter(f=>{const t=llano([f.name,f.titulo,f.autor,f.cat].join(' '));return w.every(x=>t.includes(x))}).slice(0,12):[];
@@ -244,18 +246,20 @@ const hoyISO=()=>{const h=new Date();return [h.getFullYear(),String(h.getMonth()
 const quitados=new Set();
 function conEstado(a,k){
   if(a.estado==='leido'&&k!=='leido'&&a.leidoEl)quitados.add(a.id);
-  return {...a,estado:k,...(k==='leido'&&a.estado!=='leido'&&!quitados.has(a.id)?{leidoEl:hoyISO()}:{}),...(a.estado==='deseo'&&k!=='deseo'?{added:Date.now()}:{})};
+  return {...a,estado:k,...(k==='leido'?{pagina:null}:{}),...(k==='leido'&&a.estado!=='leido'&&!quitados.has(a.id)?{leidoEl:hoyISO()}:{}),...(a.estado==='deseo'&&k!=='deseo'?{added:Date.now()}:{})};
 }
 function resumen(anio){
-  const leidos=books.filter(b=>b.estado==='leido'),con=leidos.filter(b=>b.leidoEl),sin=leidos.length-con.length,hoy=String(new Date().getFullYear()),as=[...new Set([hoy,...con.map(b=>b.leidoEl.slice(0,4))])].sort().reverse();
+  /* También los documentos digitales. Uno que es el mismo libro que otro en papel leído ese año cuenta una vez */
+  const enPapel=books.filter(b=>b.estado==='leido'),enDig=docs.filter(f=>f.leidoEl||f.done>=100).filter(f=>!enPapel.some(b=>Datos.ficheroDe(b,[f])&&(b.leidoEl||'').slice(0,4)===(f.leidoEl||'').slice(0,4))).map(f=>{const [titulo,autor]=Datos.tituloDe(f);return {id:f.id,titulo,autor,leidoEl:f.leidoEl||'',generos:f.cat?[f.cat]:[],doc:true,thumb:f.thumb}});
+  const leidos=[...enPapel,...enDig],con=leidos.filter(b=>b.leidoEl),sin=leidos.length-con.length,hoy=String(new Date().getFullYear()),as=[...new Set([hoy,...con.map(b=>b.leidoEl.slice(0,4))])].sort().reverse();
   anio=anio||(con.some(b=>b.leidoEl.startsWith(hoy))?hoy:as.find(a=>con.some(b=>b.leidoEl.startsWith(a)))||hoy);
-  const l=con.filter(b=>b.leidoEl.startsWith(anio)).sort((a,b)=>b.leidoEl.localeCompare(a.leidoEl)),pag=l.reduce((s,b)=>s+(b.paginas||0),0),np=l.filter(b=>!b.paginas).length,mes=Array(12).fill(0);l.forEach(b=>mes[+b.leidoEl.slice(5,7)-1]++);const max=Math.max(1,...mes);
+  const l=con.filter(b=>b.leidoEl.startsWith(anio)).sort((a,b)=>b.leidoEl.localeCompare(a.leidoEl)),pag=l.reduce((s,b)=>s+(b.paginas||0),0),np=l.filter(b=>!b.paginas&&!b.doc).length,mes=Array(12).fill(0);l.forEach(b=>mes[+b.leidoEl.slice(5,7)-1]++);const max=Math.max(1,...mes);
   const top=f=>{const m=new Map();l.forEach(b=>f(b).forEach(x=>m.set(x,(m.get(x)||0)+1)));return [...m].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'es')).slice(0,5)},tabla=(t,x)=>x.length?`<h3 class="sub">${t}</h3><dl class="cuenta">${x.map(([n,c])=>`<dt>${esc(n)}</dt><dd>${c}</dd>`).join('')}</dl>`:'';
   hoja(cab('Lecturas','')+`<div class="hoja-b">${as.length>1?`<div class="campo"><label for="rA">Año</label><select id="rA">${as.map(a=>`<option ${a===anio?'selected':''}>${a}</option>`).join('')}</select></div>`:''}
     <p class="grande">${l.length?`En ${anio} has leído <b>${plural(l.length,'libro','libros')}</b>${pag?` y <b>${plural(pag,'página','páginas')}</b>`:''}.`:`Aún no hay libros leídos en ${anio}.`}</p>${pag&&np?`<p class="nota">${np===1?'Uno no tiene':np+' no tienen'} puesto el número de páginas.</p>`:''}
     ${l.length?`<div class="meses" role="img" aria-label="${mes.map((n,i)=>n?`${['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][i]}: ${n}`:'').filter(Boolean).join(', ')}">${mes.map((n,i)=>`<span><em>${n||''}</em><i style="height:${Math.round(n/max*84)}px"></i>${'EFMAMJJASOND'[i]}</span>`).join('')}</div>`:''}
     ${tabla('Autores',top(b=>b.autor?[b.autor]:[]))}${tabla('Géneros',top(b=>b.generos))}
-    ${l.length?`<h3 class="sub">Libros</h3><ul class="leidas">${l.map(b=>`<li><button data-abre="${esc(b.id)}">${tapa(b)}<b>${esc(b.titulo)}</b><small>${+b.leidoEl.slice(8)} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+b.leidoEl.slice(5,7)-1]}</small></button></li>`).join('')}</ul>`:''}
+    ${l.length?`<h3 class="sub">Libros</h3><ul class="leidas">${l.map(b=>`<li><${b.doc?`a href="digital/#ficha-${esc(b.id)}"`:`button data-abre="${esc(b.id)}"`}>${tapa(b,b.thumb)}<b>${esc(b.titulo)}</b><small>${+b.leidoEl.slice(8)} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+b.leidoEl.slice(5,7)-1]}${b.doc?', digital':''}</small></${b.doc?'a':'button'}></li>`).join('')}</ul>`:''}
     ${sin?`<p class="nota">${plural(sin,'libro leído no tiene','libros leídos no tienen')} fecha y no ${sin===1?'cuenta':'cuentan'} aquí. Puedes ponérsela al abrir ${sin===1?'el libro':'cada uno'}.</p>`:''}</div>`);
   cargaFotos($('#hoja'));const s=$('#rA');if(s)s.onchange=()=>resumen(s.value);
 }
@@ -318,6 +322,7 @@ function cierra(forzar){
 }
 const cab=(t,s,antes='')=>`<div class="hoja-c">${antes}<div><h2>${t}</h2>${s?`<p>${s}</p>`:''}</div><button type="button" class="cerrar" data-hacer="cierra" aria-label="Cerrar">×</button></div>`;
 /* Solo cierra si se pulsa y se suelta fuera: seleccionar texto no la cierra */
+Vistas.desliza($('#hoja'),$('#velo'),()=>cierra());
 let pulsado=null;$('#velo').addEventListener('pointerdown',e=>pulsado=e.target);
 $('#velo').addEventListener('click',e=>{if(e.target===$('#velo')&&pulsado===e.target)cierra()});
 document.addEventListener('keydown',e=>{
@@ -455,7 +460,7 @@ function ver(id){
   const conFoto=b.foto||b.portada, res=[Datos.describeEd({...b,isbn:''}),b.paginas&&plural(b.paginas,'página','páginas')].filter(Boolean).join(', ');
   hoja(`<div class="hoja-c ficha-c"><div class="lado-f">${conFoto?`<button class="cara" id="bAmp" aria-label="Ampliar la portada">${tapa(b)}</button>`:tapa(b)}</div><div class="datos-c"><h2>${esc(b.titulo)}</h2>${b.autor?`<p>${esc(b.autor)}</p>`:''}${res?`<p class="res">${esc(res)}</p>`:''}
     <div class="op-tapa"><label class="cambia-f"><span>${conFoto?'Cambiar foto':'Poner foto'}</span><input type="file" id="fTapa" accept="image/*"></label>${b.foto?'<button class="enl" id="bRec">Recortar</button>':''}<button class="enl" id="bPor">Buscar portada</button></div></div><button type="button" class="cerrar" data-hacer="cierra" aria-label="Cerrar">×</button></div><div class="hoja-b">
-    ${b.estado==='deseo'?'<div class="bloque quiero"><p>Está en tu lista «Lo quiero»</p><button class="btn pri" id="bTengo">Ya lo tengo</button></div>':`<div class="bloque"><div class="seg ancha">${ORDEN.map(k=>`<button data-pon="${k}" aria-pressed="${b.estado===k}">${ESTADOS[k]}</button>`).join('')}</div>${b.estado==='leido'?`<label class="fleido">Leído el <input type="date" id="fLeido" value="${esc(b.leidoEl)}" max="${hoyISO()}"></label>`:''}</div>`}
+    ${b.estado==='deseo'?'<div class="bloque quiero"><p>Está en tu lista «Lo quiero»</p><button class="btn pri" id="bTengo">Ya lo tengo</button></div>':`<div class="bloque"><div class="seg ancha">${ORDEN.map(k=>`<button data-pon="${k}" aria-pressed="${b.estado===k}">${ESTADOS[k]}</button>`).join('')}</div>${b.estado==='leido'?`<label class="fleido">Leído el <input type="date" id="fLeido" value="${esc(b.leidoEl)}" max="${hoyISO()}"></label>`:''}${b.estado==='leyendo'?`<form class="fleido" id="porPag"><label for="fPag">Vas por la página</label><input type="number" id="fPag" inputmode="numeric" min="0" max="${b.paginas||99999}" value="${b.pagina||''}"><span>${b.paginas?`de ${b.paginas}${va(b)?`, el ${va(b)} %`:''}`:''}</span></form>`:''}</div>`}
     ${b.serie?`<div class="bloque"><p>Serie</p><p class="tx">${esc(b.serie)}${b.tomo?`, número ${b.tomo}`:''}${textoFaltan(b.serie)?`. Te ${textoFaltan(b.serie)}`:''}</p>${hermanos.length?`<div class="tomos">${hermanos.map(x=>`<button class="chip" data-abre="${esc(x.id)}">${x.tomo?x.tomo+'. ':''}${esc(x.titulo)}${x.estado==='deseo'?' (lo quiero)':''}</button>`).join('')}</div>`:''}</div>`:''}
     <div class="bloque"><p>Tu valoración</p><div class="estrellas">${[1,2,3,4,5].map(n=>`<button data-estrella="${n}" aria-label="${n} de 5" aria-pressed="${b.valoracion===n}">${n<=b.valoracion?'★':'☆'}</button>`).join('')}</div></div>
     ${b.sinopsis?`<div class="bloque"><p>Sinopsis</p><div class="sinopsis" style="margin-bottom:0">${esc(b.sinopsis)}</div><button class="enl" id="bSinO" style="padding:0">Buscar otra</button></div>`:`<div class="bloque"><p>Sinopsis</p><div id="cSin"><p class="nota" id="nSin" role="status" style="margin-top:0">${buscados()[b.id]?'No apareció al buscarla.':'Todavía no la tiene.'}</p>${BARRA('bSinB')}<div class="linea"><button class="btn" id="bSin">Buscar más</button><a class="btn" href="copia.html?completar=${esc(b.id)}">Pedírsela a tu IA</a></div></div></div>`}
@@ -468,7 +473,10 @@ function ver(id){
   </div><div class="hoja-p"><button class="btn peligro" id="elimina">Eliminar</button><a class="btn" href="copia.html?papel=${esc(b.id)}">Exportar</a><button class="btn pri fin" id="edita">Editar</button></div>`,{alCerrar:()=>{viendo=null}});viendo=id;
   const cambia=async o=>{const y=$('#velo').scrollTop;await modifica(id,a=>({libro:typeof o==='function'?o(a):{...a,...o}}));pinta();ver(id);$('#velo').scrollTop=y};
   $$('[data-pon]').forEach(x=>x.onclick=()=>cambia(a=>conEstado(a,x.dataset.pon)));
-  if($('#bTengo'))$('#bTengo').onclick=()=>cambia(a=>conEstado(a,'porleer'));if($('#fLeido'))$('#fLeido').onchange=e=>cambia({leidoEl:e.target.value});
+  if($('#bTengo'))$('#bTengo').onclick=()=>cambia(a=>conEstado(a,'porleer'));if($('#porPag')){$('#porPag').onsubmit=e=>{e.preventDefault();$('#fPag').blur()};$('#fPag').onchange=e=>{const n=Math.max(0,parseInt(e.target.value)||0);if(!b.paginas||n<b.paginas)return cambia({pagina:n||null});
+    /* La última página: lo ha terminado */
+    cambia(a=>conEstado(a,'leido')).then(()=>di(`«${corto(b.titulo)}»: leído`,'Deshacer',()=>cambia(a=>({...a,estado:'leyendo',leidoEl:b.leidoEl,pagina:b.pagina}))))}}
+  if($('#fLeido'))$('#fLeido').onchange=e=>cambia({leidoEl:e.target.value});
   $$('[data-estrella]').forEach(x=>x.onclick=()=>{const n=+x.dataset.estrella;cambia({valoracion:n===b.valoracion?0:n})});
   $('#edita').onclick=()=>edita(b);$('#elimina').onclick=()=>elimina(b);
   if(!b.sinopsis){$('#bSin').onclick=()=>eligeSinopsis(id);const t=buscados()[id];if(!ofreceSinopsis(id)&&navigator.onLine&&(isbn13(b.isbn)||b.autor)&&!(t&&Date.now()-t<30*DIA))buscaSinopsis(id)}
@@ -487,7 +495,7 @@ async function cicla(id){
   const b=books.find(x=>x.id===id);if(!b)return;
   const n={estado:ORDEN[(ORDEN.indexOf(b.estado)+1)%3]}; /* «Lo quiero» no está en ORDEN: pasa a «Por leer» */
   await modifica(id,a=>({libro:conEstado(a,n.estado)}));pinta();const el=$(`[data-cicla="${id}"]`);if(el)el.focus({preventScroll:true});
-  di(b.estado==='deseo'?`«${corto(b.titulo)}» ya es tuyo`:`«${corto(b.titulo)}»: ${ESTADOS[n.estado].toLowerCase()}`,'Deshacer',async()=>{await modifica(id,a=>({libro:{...a,estado:b.estado,leidoEl:b.leidoEl,added:b.added}}));pinta()});
+  di(b.estado==='deseo'?`«${corto(b.titulo)}» ya es tuyo`:`«${corto(b.titulo)}»: ${ESTADOS[n.estado].toLowerCase()}`,'Deshacer',async()=>{await modifica(id,a=>({libro:{...a,estado:b.estado,leidoEl:b.leidoEl,added:b.added,pagina:b.pagina}}));pinta()});
 }
 const corto=s=>s.length>32?s.slice(0,30).trim()+'…':s;
 
@@ -584,7 +592,7 @@ function edita(b,ini={}){
       estado:v('estado'),isbn:v('isbn'),ubicacion:v('ubicacion'),sinopsis:v('sinopsis'),notas:v('notas'),generos:lista(v('generos')),temas:lista(v('temas')),
       portada:SEGURA.test(url)&&!/^data:/i.test(url)?url:'',foto:foto?true:foto===null?false:b.foto};
     libro.fotoEl=foto!==undefined||libro.portada!==b.portada?Date.now():b.fotoEl||0;
-    if(!nuevo&&libro.estado!==b.estado){const c=conEstado(b,libro.estado);libro.leidoEl=c.leidoEl;libro.added=c.added}
+    if(!nuevo&&libro.estado!==b.estado){const c=conEstado(b,libro.estado);libro.leidoEl=c.leidoEl;libro.added=c.added;libro.pagina=c.pagina}
     if(nuevo){const h=Datos.indice(books).busca(libro);
       if(h&&h.b.estado==='deseo'&&h.rel!=='otra'&&libro.estado!=='deseo'){
         if(!confirm(`«${h.b.titulo}» está en tu lista «Lo quiero». ¿Pasarlo a tus libros?`))return;

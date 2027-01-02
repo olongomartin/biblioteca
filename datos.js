@@ -28,7 +28,7 @@ function normaliza(r){
   return {
     id:/^(b|seed)-[\w-]+$/.test(r.id)?r.id:uid(),
     titulo:txt(r.titulo,r.title)||'(Sin título)',autor:sinRepe(txt(r.autor,r.author)),editorial:txt(r.editorial,r.publisher),coleccion:txt(r.coleccion,r.collection),edicion:txt(r.edicion),serie:txt(r.serie),tomo:num(r.tomo),
-    anio:num(r.anio||r.year),primera:num(r.primera),paginas:num(r.paginas||r.pages),idioma:txt(r.idioma,r.language),
+    anio:num(r.anio||r.year),primera:num(r.primera),paginas:num(r.paginas||r.pages),pagina:num(r.pagina),idioma:txt(r.idioma,r.language),
     generos:lista(r.generos||r.genre),temas:lista(r.temas||r.tags),sinopsis:txt(r.sinopsis,r.synopsis),
     estado:ESTADOS[r.estado]?r.estado:'porleer',valoracion:Math.max(0,Math.min(5,parseInt(r.valoracion||r.rating)||0)),
     ubicacion:txt(r.ubicacion),isbn:txt(r.isbn),color:/^#[0-9a-f]{6}$/i.test(r.color)?r.color:'',

@@ -272,3 +272,9 @@ header{position:sticky;top:var(--sube,0px);z-index:21}
 @media(max-width:560px){.seg.ancha{display:flex}.seg.ancha button{flex:1;padding:0}}
 /* Lecturas: las portadas del año */
 .leidas{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(5.2rem,1fr));gap:16px 12px}.leidas button{display:block;width:100%;border:0;background:none;padding:0;text-align:left;color:inherit}.leidas .tapa{width:100%;font-size:.54rem}.leidas .tt b{font-size:.74rem}.leidas b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;font-size:.88rem;line-height:1.3;margin-top:6px}.leidas small{color:var(--tinta2);font-size:.82rem}
+
+/* Por qué página va un libro en papel: la misma barra que en los digitales */
+.tapa .track{position:absolute;inset:auto 0 0;z-index:1;display:block;height:4px;background:rgba(0,0,0,.4);overflow:hidden}.tapa .track i{display:block;height:100%;background:#e0aa3e}#fPag{width:5.4rem;font-size:1rem}
+.leidas a{display:block;color:inherit;text-decoration:none}
+/* El tirador de las hojas que se cierran deslizando */
+@media(pointer:coarse) and (max-width:899px){.hoja{position:relative}.hoja::before,dialog#menu::before,dialog#settings::before{content:"";position:absolute;top:6px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--linea)}}

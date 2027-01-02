@@ -200,7 +200,7 @@ async function excel(){
 /* ---------- Importar: leer, comparar, enseñar y solo entonces guardar ---------- */
 const EST={nuevo:['Nuevos',true],reciente:['Más recientes en la copia',true],completa:['Completan lo que te falta',true],duda:['¿Son los mismos que ya tienes?',false],edicion:['Otra edición de libros que tienes',true],borrado:['Los eliminaste aquí',false],anterior:['Más recientes en este dispositivo',false],igual:['Ya los tienes igual',false]};
 const sinFecha=b=>{const {id,mod,added,foto,portada,...r}=b;return JSON.stringify(r)+!!(foto||portada)};
-const lectura=m=>JSON.stringify([m.place||null,m.done||0,m.cat||'',(m.marks||[]).map(k=>k.at).sort(),m.portadaEl||0,m.titulo||'',m.autor||'']);
+const lectura=m=>JSON.stringify([m.place||null,m.done||0,m.cat||'',(m.marks||[]).map(k=>k.at).sort(),m.portadaEl||0,m.titulo||'',m.autor||'',m.leidoEl||'']);
 async function leeCopias(files){
   const papel=[],digital=[],otros=[];let fecha=0,total='',cortado=false;
   for(const [nf,f] of files.entries()){
@@ -278,6 +278,8 @@ async function aplica(f,tal){
     const s=new Map([...(tal?[]:f.m.marks||[]),...(a.marks||[])].map(k=>[k.at,k]));if(s.size)m.marks=[...s.values()];else delete m.marks;
     /* Una copia sin portada propia no quita la que se puso aquí, salvo en Total */
     if((a.portadaEl||tal)&&(a.portadaEl||0)!==(m.portadaEl||0))for(const k of['thumb','wide','propia','portadaEl'])if(a[k]===undefined)delete m[k];else m[k]=a[k];
+    /* La fecha de lectura solo se va si allí lo marcaron por leer */
+    if(a.leidoEl)m.leidoEl=a.leidoEl;else if(tal||!a.done)delete m.leidoEl;
     /* Ni quita el título puesto a mano */
     if(a.titulo||tal)for(const k of['titulo','autor'])if(a[k]===undefined)delete m[k];else m[k]=a[k];
     m.mod=a.mod||a.added||Date.now();

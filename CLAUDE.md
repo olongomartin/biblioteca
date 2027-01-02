@@ -17,13 +17,14 @@
 - **Inicio:** la casita (`.inicio`) va en la línea de secciones de las cuatro páginas, siempre a la vista; `datos.js` mide la cabecera (`--sube`, `--nav`). Una página nueva también la lleva.
 - **Portada cambiada a mano:** apunta la fecha en `fotoEl` (papel) o `portadaEl` (digital). Sin ella, una copia en la que solo cambia la foto parecería igual.
 - **«Lo quiero»** es el estado `deseo`: no cuenta como libro propio, no sale en «Todos» (sí al buscar) ni en `ya_tengo`. Al escanearlo o añadirlo como propio, `mete()` lo pasa a los libros.
-- **Lecturas:** el estado se cambia con `conEstado()`, que apunta `leidoEl`. Al cambiar varios a la vez no se pone fecha, porque no se sabe.
+- **Lecturas:** el estado se cambia con `conEstado()`, que apunta `leidoEl`. Al cambiar varios a la vez no se pone fecha, porque no se sabe. `resumen()` cuenta también los documentos con `leidoEl`; si son el mismo libro que uno en papel leído ese año, una vez. `pagina` es por dónde va uno en papel; al leerlo se borra.
 - **Series:** `serie` y `tomo`; `Datos.faltan()` da los números que faltan. No confundir con `coleccion`, que es de la editorial.
 - **Varios a la vez:** en papel, `sel` en `index.html`; se guarda con `modificaVarios()`. En digital, `picked` en `app.js`. Los dos exportan por `biblioteca_elegidos`.
 - **Buscar portada** (`portadas.js`, común a papel y digital): ediciones de Open Library, la del ISBN y Google con clave. Si la web deja, se guarda la imagen; si no, el enlace. Google Imágenes solo se abre aparte: no se lee.
 - **Sinopsis, segunda búsqueda** (`sinopsisPosibles()`): obras y ediciones de Open Library (también por el título traducido), Wikipedia en español y en el idioma del libro, Inventaire y Google con clave. Solo se pone sola si es `seguro` (título, autor e idioma); las demás se preguntan en el propio libro (`ofreceSinopsis()`) o se eligen en `eligeSinopsis()`, donde también se puede pegar. `hastaSegura()` corta la búsqueda: 2 s después de una segura, 15 s como mucho. Lo que ya se ve en la lista no se reordena.
 - **Vistas iguales en papel y digital:** lo común (tramos, estantería, ficha al señalar) está en `vistas.js`, y los estilos en `estilo.css`, que `digital/` también carga, antes que `style.css` y `union.css`. Un cambio de aspecto se hace ahí, no dos veces.
 - **Botones de vista** (`Vistas.boton()`): en el móvil solo se ve el dibujo; el nombre sigue para quien usa lector de pantalla. Orden, «Seleccionar» y vistas caben en una línea a 375 px.
+- **Cerrar deslizando** (`Vistas.desliza()`): pasa por `cierra()`, así que pregunta si hay cambios sin guardar.
 - **Cabecera:** la misma en papel y digital: mismas clases y estilos en `estilo.css`, con el menú ⋯. Una prueba compara las medidas.
 - **Título de un documento** (`Datos.tituloDe()`): `titulo` y `autor` si se pusieron a mano; si no, del nombre. En un PDF solo se separa el autor si parece una persona (`persona()`). El nombre del fichero no se toca: con él se reconoce en las copias.
 - **Recorte:** `recorte.js`, común a papel y digital. Propone las esquinas solo si el fondo es liso.

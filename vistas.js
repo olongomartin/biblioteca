@@ -48,7 +48,17 @@ function amplia(el,titulo){
   d.innerHTML='<button type="button" class="cerrar" aria-label="Cerrar">×</button><img alt="">';d.lastChild.src=i.src;d.lastChild.alt='Portada de '+titulo;
   d.addEventListener('keydown',e=>e.stopPropagation());d.addEventListener('click',e=>{if(e.target!==d.lastChild)d.close()});d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal();
 }
+/* En el móvil, una hoja se cierra tirando de ella hacia abajo. Solo si está arriba del todo, y nunca desde un campo o algo que se arrastra */
+function desliza(hoja,sube,cierra){
+  let y0=null,x0=0,dy=0,t0=0,tira=false;const suelta=()=>{hoja.style.transition='transform .18s';hoja.style.transform='';setTimeout(()=>{hoja.style.transition=''},200)};
+  hoja.addEventListener('touchstart',e=>{y0=null;tira=false;dy=0;if(e.touches.length!==1||e.target.closest('input,select,textarea,video,canvas,.rec'))return;
+    if(sube.scrollTop>0)return;for(let n=e.target;n&&n!==hoja;n=n.parentElement)if(n.scrollTop>0)return;y0=e.touches[0].clientY;x0=e.touches[0].clientX;t0=Date.now()},{passive:true});
+  hoja.addEventListener('touchmove',e=>{if(y0===null)return;if(e.touches.length!==1){y0=null;if(tira)suelta();return}dy=e.touches[0].clientY-y0;const dx=Math.abs(e.touches[0].clientX-x0);
+    if(!tira){if(dy<=0||dx>dy){y0=null;return}tira=true}if(e.cancelable)e.preventDefault();hoja.style.transform=`translateY(${Math.max(0,dy)}px)`},{passive:false});
+  const fin=e=>{if(y0===null||!tira)return;y0=null;tira=false;const si=e.type==='touchend'&&(dy>120||dy>45&&dy/(Date.now()-t0)>.6);if(si&&cierra()!==false)hoja.style.transform='';else suelta()};
+  hoja.addEventListener('touchend',fin);hoja.addEventListener('touchcancel',fin);
+}
 /* Los botones de vista: con dibujo; en el móvil solo se ve el dibujo, para que quepan en una línea */
 const boton=(k,t)=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${{fichas:'M4 4h6.500v7H4zM13.500 4H20v7h-6.500zM4 14h6.500v6H4zM13.500 14H20v6h-6.500z',lista:'M4 6h3M10.500 6H20M4 12h3M10.500 12H20M4 18h3M10.500 18H20',estanteria:'M3 20h18M5 20V5h4v15M9 20V8h4v12M14.500 8.500l3.700-1L21 19.500'}[k]}"/></svg><span>${t}</span>`;
-return {boton,amplia,huella,letra,tramos,estanteria,repite,globo,esconde,toque};
+return {desliza,boton,amplia,huella,letra,tramos,estanteria,repite,globo,esconde,toque};
 })();
