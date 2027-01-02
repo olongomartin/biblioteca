@@ -55,7 +55,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
       <option value="year">Por año</option><option value="rating">Mejor valorados</option><option value="place">Por ubicación</option><option value="series">Por serie</option>
     </select>
     <button class="btn" id="bSel">Seleccionar</button>
-    <div class="seg"><button id="vCards">Fichas</button><button id="vList">Lista</button><button id="vShelf">Estantería</button></div>
+    <div class="seg"><button id="vCards"></button><button id="vList"></button><button id="vShelf"></button></div>
   </div>
 </div>
 <main class="ancho" id="lista"></main>
@@ -68,7 +68,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="recorte.js"></script><script defer src="portadas.js"></script><script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='7.5';
+const VERSION='7.6';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -255,11 +255,12 @@ function resumen(anio){
     <p class="grande">${l.length?`En ${anio} has leído <b>${plural(l.length,'libro','libros')}</b>${pag?` y <b>${plural(pag,'página','páginas')}</b>`:''}.`:`Aún no hay libros leídos en ${anio}.`}</p>${pag&&np?`<p class="nota">${np===1?'Uno no tiene':np+' no tienen'} puesto el número de páginas.</p>`:''}
     ${l.length?`<div class="meses" role="img" aria-label="${mes.map((n,i)=>n?`${['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][i]}: ${n}`:'').filter(Boolean).join(', ')}">${mes.map((n,i)=>`<span><em>${n||''}</em><i style="height:${Math.round(n/max*84)}px"></i>${'EFMAMJJASOND'[i]}</span>`).join('')}</div>`:''}
     ${tabla('Autores',top(b=>b.autor?[b.autor]:[]))}${tabla('Géneros',top(b=>b.generos))}
-    ${l.length?`<h3 class="sub">Libros</h3><ul class="filas">${l.map(b=>`<li><label><span class="d">${esc(b.titulo)}<small>${esc([b.autor,fecha(b.leidoEl)].filter(Boolean).join(', '))}</small></span><button class="btn" data-abre="${esc(b.id)}">Ver</button></label></li>`).join('')}</ul>`:''}
+    ${l.length?`<h3 class="sub">Libros</h3><ul class="leidas">${l.map(b=>`<li><button data-abre="${esc(b.id)}">${tapa(b)}<b>${esc(b.titulo)}</b><small>${+b.leidoEl.slice(8)} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+b.leidoEl.slice(5,7)-1]}</small></button></li>`).join('')}</ul>`:''}
     ${sin?`<p class="nota">${plural(sin,'libro leído no tiene','libros leídos no tienen')} fecha y no ${sin===1?'cuenta':'cuentan'} aquí. Puedes ponérsela al abrir ${sin===1?'el libro':'cada uno'}.</p>`:''}</div>`);
-  const s=$('#rA');if(s)s.onchange=()=>resumen(s.value);
+  cargaFotos($('#hoja'));const s=$('#rA');if(s)s.onchange=()=>resumen(s.value);
 }
 const VISTAS=[['#vCards','cards'],['#vList','list'],['#vShelf','shelf']];
+[['fichas','Fichas'],['lista','Lista'],['estanteria','Estantería']].forEach(([k,n],i)=>{$(VISTAS[i][0]).innerHTML=Vistas.boton(k,n)});
 /* ---------- estantería ---------- */
 /* Según el orden, cada tramo lleva su placa en la balda: autor, letra, década, sitio o estrellas */
 const PLACA={author:b=>b.autor||'Sin autor',title:b=>Vistas.letra(b.titulo),
@@ -451,8 +452,10 @@ function buscaPortada(id){
 function ver(id){
   const b=books.find(x=>x.id===id);if(!b)return;const otras=books.filter(x=>x!==b&&Datos.relacion(x,b)),hermanos=b.serie?books.filter(x=>x!==b&&llano(x.serie)===llano(b.serie)).sort((a,c)=>(a.tomo||1e6)-(c.tomo||1e6)):[];
   const f=Datos.ficheroDe(b,docs),d=[['Editorial',b.editorial],['Colección',b.coleccion],['Edición',b.edicion],['Año',b.anio],['Primera edición',b.primera!==b.anio?b.primera:''],['Páginas',b.paginas],['Idioma',b.idioma],['Ubicación',b.ubicacion],['ISBN',b.isbn]].filter(x=>x[1]);
-  hoja(cab(esc(b.titulo),esc(b.autor),`<div class="lado-f">${b.foto||b.portada?`<button class="cara" id="bAmp" aria-label="Ampliar la portada">${tapa(b)}</button>`:tapa(b)}<label class="cambia-f"><span>${b.foto||b.portada?'Cambiar foto':'Poner foto'}</span><input type="file" id="fTapa" accept="image/*"></label><button class="enl" id="bPor">Buscar portada</button>${b.foto?'<button class="enl" id="bRec">Recortar</button>':''}</div>`)+`<div class="hoja-b">
-    ${b.estado==='deseo'?'<div class="bloque quiero"><p>Está en tu lista «Lo quiero»</p><button class="btn pri" id="bTengo">Ya lo tengo</button></div>':`<div class="bloque"><div class="seg">${ORDEN.map(k=>`<button data-pon="${k}" aria-pressed="${b.estado===k}">${ESTADOS[k]}</button>`).join('')}</div>${b.estado==='leido'?`<label class="fleido">Leído el <input type="date" id="fLeido" value="${esc(b.leidoEl)}" max="${hoyISO()}"></label>`:''}</div>`}
+  const conFoto=b.foto||b.portada, res=[Datos.describeEd({...b,isbn:''}),b.paginas&&plural(b.paginas,'página','páginas')].filter(Boolean).join(', ');
+  hoja(`<div class="hoja-c ficha-c"><div class="lado-f">${conFoto?`<button class="cara" id="bAmp" aria-label="Ampliar la portada">${tapa(b)}</button>`:tapa(b)}</div><div class="datos-c"><h2>${esc(b.titulo)}</h2>${b.autor?`<p>${esc(b.autor)}</p>`:''}${res?`<p class="res">${esc(res)}</p>`:''}
+    <div class="op-tapa"><label class="cambia-f"><span>${conFoto?'Cambiar foto':'Poner foto'}</span><input type="file" id="fTapa" accept="image/*"></label>${b.foto?'<button class="enl" id="bRec">Recortar</button>':''}<button class="enl" id="bPor">Buscar portada</button></div></div><button type="button" class="cerrar" data-hacer="cierra" aria-label="Cerrar">×</button></div><div class="hoja-b">
+    ${b.estado==='deseo'?'<div class="bloque quiero"><p>Está en tu lista «Lo quiero»</p><button class="btn pri" id="bTengo">Ya lo tengo</button></div>':`<div class="bloque"><div class="seg ancha">${ORDEN.map(k=>`<button data-pon="${k}" aria-pressed="${b.estado===k}">${ESTADOS[k]}</button>`).join('')}</div>${b.estado==='leido'?`<label class="fleido">Leído el <input type="date" id="fLeido" value="${esc(b.leidoEl)}" max="${hoyISO()}"></label>`:''}</div>`}
     ${b.serie?`<div class="bloque"><p>Serie</p><p class="tx">${esc(b.serie)}${b.tomo?`, número ${b.tomo}`:''}${textoFaltan(b.serie)?`. Te ${textoFaltan(b.serie)}`:''}</p>${hermanos.length?`<div class="tomos">${hermanos.map(x=>`<button class="chip" data-abre="${esc(x.id)}">${x.tomo?x.tomo+'. ':''}${esc(x.titulo)}${x.estado==='deseo'?' (lo quiero)':''}</button>`).join('')}</div>`:''}</div>`:''}
     <div class="bloque"><p>Tu valoración</p><div class="estrellas">${[1,2,3,4,5].map(n=>`<button data-estrella="${n}" aria-label="${n} de 5" aria-pressed="${b.valoracion===n}">${n<=b.valoracion?'★':'☆'}</button>`).join('')}</div></div>
     ${b.sinopsis?`<div class="bloque"><p>Sinopsis</p><div class="sinopsis" style="margin-bottom:0">${esc(b.sinopsis)}</div><button class="enl" id="bSinO" style="padding:0">Buscar otra</button></div>`:`<div class="bloque"><p>Sinopsis</p><div id="cSin"><p class="nota" id="nSin" role="status" style="margin-top:0">${buscados()[b.id]?'No apareció al buscarla.':'Todavía no la tiene.'}</p>${BARRA('bSinB')}<div class="linea"><button class="btn" id="bSin">Buscar más</button><a class="btn" href="copia.html?completar=${esc(b.id)}">Pedírsela a tu IA</a></div></div></div>`}

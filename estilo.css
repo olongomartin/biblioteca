@@ -227,7 +227,6 @@ header{position:sticky;top:var(--sube,0px);z-index:21}
 .linea-l p{margin:0;color:var(--tinta2);font-size:.92rem;overflow-wrap:anywhere}.linea-l .v{color:var(--laton);white-space:nowrap}.linea-l .est{justify-self:end}
 @media(hover:hover){.linea-l:hover{background:var(--ficha)}}
 @media(max-width:760px){.linea-l{grid-template-columns:2.5rem minmax(0,1fr) auto;gap:0 12px}.linea-l .tapa{grid-row:1/span 4;align-self:start}.linea-l :is(.q,.e,.u){grid-column:2}.linea-l .v{grid-column:3;grid-row:3/span 2;justify-self:end;font-size:.8rem}.linea-l p:empty{display:none}.linea-l .est{grid-column:3;grid-row:1/span 2;align-self:center}}
-@media(max-width:560px){.orden .seg{flex:1 1 100%}.orden .seg button{flex:1}}
 /* Cambiar la portada desde el libro */
 .cambia-f{flex:none;position:relative;cursor:pointer;text-align:center}.cambia-f>span:not(.tapa){display:block;margin-top:6px;color:var(--laton);font-weight:600;font-size:.9rem;text-decoration:underline;text-underline-offset:3px}
 .cambia-f .tapa{text-align:left}.cambia-f input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}.cambia-f:focus-within{outline:3px solid var(--laton);outline-offset:4px;border-radius:4px}
@@ -260,3 +259,16 @@ header{position:sticky;top:var(--sube,0px);z-index:21}
 @media(max-width:560px){.flujo{flex-direction:column}.flujo>div{width:100%;flex:none}.flujo i{width:0;height:20px;border-top:0;border-left:2px solid var(--laton)}.flujo i::after{right:auto;left:-7px;top:auto;bottom:-4px;border:6px solid transparent;border-top-color:var(--laton);border-bottom:0}}
 
 :is(.campo,.decide,.cab-l) select{padding-right:2rem}
+
+/* Vista: dibujo y nombre; en el móvil, solo el dibujo, y todo en una línea */
+.orden .seg button{display:inline-flex;align-items:center;gap:.45rem}.orden .seg svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:560px){.orden{gap:8px}.orden select{flex:1 1 5.9rem;padding:0 1.5rem 0 .7rem;background-position:right 9px center}.orden .btn{padding:0 .65rem}.orden .seg{flex:none}.orden .seg button{padding:0;width:2.4rem;justify-content:center}.orden .seg span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.orden .seg button{position:relative}}
+/* Estantería: en el móvil caben al menos dos tramos por balda */
+.tramo{min-width:var(--m,0)}@media(max-width:560px){.tramo{min-width:min(var(--m,0px),calc(50% - 8px))}}
+/* La ficha de un libro: la portada a un lado y, al otro, qué es y qué se puede hacer con ella */
+.ficha-c{position:relative}.ficha-c>.lado-f,.ficha-c .tapa{width:7.2rem}.ficha-c .datos-c{display:flex;flex-direction:column;min-height:10.8rem}.ficha-c h2{padding-right:2.6rem}.ficha-c .cerrar{position:absolute;top:6px;right:6px;margin:0}.ficha-c .res{font-size:.92rem}
+.op-tapa{display:flex;flex-wrap:wrap;gap:0 16px;margin-top:auto;padding-top:8px}.op-tapa .cambia-f>span{margin:0!important;font-size:inherit!important}.op-tapa .enl,.op-tapa .cambia-f{font-size:.92rem;min-height:2.2rem;padding:0;width:auto;margin:0;display:inline-flex;align-items:center;white-space:nowrap}
+@media(min-width:561px){.ficha-c{gap:22px}.ficha-c>.lado-f,.ficha-c .tapa{width:9.5rem}.ficha-c .tapa{font-size:.95rem}.ficha-c .datos-c{min-height:14.25rem}.ficha-c h2{font-size:1.8rem}}
+@media(max-width:560px){.seg.ancha{display:flex}.seg.ancha button{flex:1;padding:0}}
+/* Lecturas: las portadas del año */
+.leidas{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(5.2rem,1fr));gap:16px 12px}.leidas button{display:block;width:100%;border:0;background:none;padding:0;text-align:left;color:inherit}.leidas .tapa{width:100%;font-size:.54rem}.leidas .tt b{font-size:.74rem}.leidas b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;font-size:.88rem;line-height:1.3;margin-top:6px}.leidas small{color:var(--tinta2);font-size:.82rem}

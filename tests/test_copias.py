@@ -656,3 +656,14 @@ def test_cambiar_titulo_y_autor_y_viaja_en_la_copia(ctx, web):
     p.click("[data-a=titulo]"); p.fill("#t-tit", "Zeta <b>"); p.fill("#t-aut", "Ana Ruiz"); p.click(".titular .main"); p.click("#menu .top [data-a=end]"); assert p.locator(".file h3").all_inner_texts() == ["Nemo 1 - Autor", "Zeta <b>"]; p.fill("#find", "ana ruiz"); assert p.locator(".file").count() == 1
     p.goto(web + "copia.html"); j = p.evaluate("""async()=>{await Copia.relee();const {docs}=Copia.datos(),ids=new Set(docs.map(d=>d.id)),r=await Copia.crea(new Set(),ids,{vivo:()=>true,di(){}},true),T=await Copia.leeCopias([new File([r.blob||r],'c.zip')]);return T.digital.map(x=>[x.m.name,x.m.titulo||'',x.m.autor||''])}"""); assert ["Nemo 0 - Autor.txt", "Zeta <b>", "Ana Ruiz"] in j and ["Nemo 1 - Autor.txt", "", ""] in j
     p.evaluate("""async()=>{const {docs}=Copia.datos(),m=docs.find(d=>d.titulo),{titulo,autor,...a}=m;await Copia.aplica({tipo:'digital',m,x:{m:{...a,done:50,mod:Date.now()+9}}})}"""); p.goto(web + "digital/"); p.wait_for_selector("text=Zeta <b>"); assert p.is_visible("text=50 %")
+
+
+@pytest.mark.parametrize("w", [375, 393])
+def test_los_controles_caben_en_una_linea(ctx, web, w):
+    p = abre(ctx, web, [dict(id=f"b-{i}", titulo=f"Libro {i}", autor=f"Nombre Apellido {i}", sinopsis="s", paginas=200, anio=1990, estado="leido", leidoEl="2027-01-03", added=i + 1) for i in range(4)]); p.set_viewport_size(dict(width=w, height=812)); d = digitales(ctx, web, 2, w=w)
+    for x in (p, d):
+        y = x.evaluate("[...document.querySelectorAll('.orden select,.orden .btn,.orden .seg')].map(e=>{const r=e.getBoundingClientRect();return Math.round(r.top+r.height/2)})"); assert len(y) == 3 and max(y) - min(y) <= 1
+        assert x.evaluate("(s=>{const c=document.createElement('canvas').getContext('2d'),e=getComputedStyle(s);c.font=e.font;return c.measureText('Recientes').width<=s.clientWidth-parseFloat(e.paddingLeft)-parseFloat(e.paddingRight)})(document.querySelector('.orden select'))")
+        assert x.get_by_role("button", name="Estantería").count() == 1
+    p.select_option("#sort", "author"); p.click("#vShelf"); t = p.evaluate("[...document.querySelectorAll('.tramo')].map(e=>Math.round(e.getBoundingClientRect().top))"); assert t[0] == t[1] and t[2] == t[3]
+    p.evaluate("ver('b-1')"); a = p.evaluate("[...document.querySelectorAll('.op-tapa>*')].map(e=>Math.round(e.getBoundingClientRect().height))"); assert len(set(a)) == 1 and p.is_visible("text=1990, 200 páginas"); p.click(".cerrar"); p.evaluate("resumen('2027')"); assert p.locator(".leidas li").count() == 4; p.click(".leidas button >> nth=0"); assert p.is_visible(".ficha-c")
