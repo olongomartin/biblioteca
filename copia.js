@@ -39,27 +39,33 @@ function inicio(aviso=''){
   ${huecos().length?`<button class="opcion" id="xComp">${ICO.varita}<span><b>Completar huecos con tu IA</b><small>${plural(huecos().length,'libro','libros')} sin autor, género o sinopsis. No hacen falta fotos</small></span></button>`:''}`);
   if($('#xComp'))$('#xComp').onclick=()=>completar();
   $('#xPlant').onclick=()=>plantilla();$('#xPega').onclick=pega;if($('#xCambios'))$('#xCambios').onclick=()=>prepara(new Set(libros.filter(b=>b.mod>t).map(b=>b.id)),new Set(docs.filter(f=>Math.max(f.mod||0,f.added||0)>t).map(f=>f.id)),false,'Biblioteca cambios');
-  $('#xTodo').onclick=()=>prepara(new Set(libros.map(b=>b.id)),new Set(docs.map(f=>f.id)),true);
+  $('#xTodo').onclick=()=>exportaTodo();
   $('#xElige').onclick=()=>elige();$('#xExcel').onclick=excel;
   $('#abre').onchange=e=>{const f=[...e.target.files];e.target.value='';abreCopias(f)};
 }
 
 /* ---------- Listas con casillas, para exportar y para importar ---------- */
 /* grupos: [{nombre, filas:[{k, t, s, img, on, off}]}] */
-function casillas(cab,grupos,boton,seguir,volver){
+function casillas(cab,grupos,boton,seguir,volver,plega){
+  /* plega: en una lista larga solo se ven las dudas y cuántos hay de cada cosa; lo demás se despliega */
+  const abre=new Set(grupos.filter(g=>!plega||g.filas[0].rel==='duda'||grupos.reduce((s,x)=>s+x.filas.length,0)<=8).map(g=>g.nombre)), sinDecidir=()=>todas.filter(f=>f.rel==='duda'&&!f.dec.que);
   const on=new Set(grupos.flatMap(g=>g.filas.filter(f=>f.on&&!f.off).map(f=>f.k))), todas=grupos.flatMap(g=>g.filas), activas=todas.filter(f=>!f.off);
   pon(`${cab}${MAL}${todas.length>8?'<div class="busca" style="margin:14px 0"><input type="search" id="filtra" placeholder="Buscar en la lista" aria-label="Buscar en la lista"></div>':''}<div id="grupos"></div><div class="pie-f"><button class="btn" id="atras">Volver</button><button class="btn pri fin" id="va"></button></div>`);
   const ver=()=>{const w=llano($('#filtra')?.value||'').split(/\s+/).filter(Boolean);return grupos.map(g=>({...g,filas:g.filas.filter(f=>w.every(x=>llano(f.t+' '+f.s).includes(x)))})).filter(g=>g.filas.length)};
-  const pie=()=>{$('#va').textContent=boton(on.size,activas.length);$('#va').disabled=!on.size;
+  const pie=()=>{$('#va').textContent=boton(on.size,activas.length);$('#va').disabled=!on.size&&!sinDecidir().length;
     document.querySelectorAll('[data-g]').forEach(b=>{const l=grupos[b.dataset.g].filas.filter(f=>!f.off),t=l.every(f=>on.has(f.k));b.hidden=!l.length;b.textContent=t?'Quitar todos':'Elegir todos'})};
   const fila=f=>f.q?`<li class="con">${f.rel==='duda'?`<div class="fd">`:`<label><input type="checkbox" value="${esc(f.k)}" ${on.has(f.k)?'checked':''}>`}${f.img?`<img src="${f.img}" alt="">`:''}<span class="d">${esc(f.t)}<small>${esc(f.s)}</small></span>${f.rel==='duda'?'</div>':'</label>'}${Datos.controlEd(esc,{rel:f.rel,k:f.k,d:f.dec,q:f.q})}</li>`:null;
-  const pinta=()=>{$('#grupos').innerHTML=ver().map(g=>`<div class="cab-l"><h3>${esc(g.nombre)}</h3>${g.filas[0].rel==='duda'?(g.filas.length>1?'<select id="qTodos" aria-label="Hacer lo mismo con todos"><option value="">Lo mismo con todos…</option><option value="no">No importar ninguno</option><option value="mismo">Son los mismos</option><option value="nueva">Son otras ediciones</option></select>':''):`<button data-g="${grupos.findIndex(x=>x.nombre===g.nombre)}"></button>`}</div><ul class="filas">${g.filas.map(f=>fila(f)||`<li><label class="${f.off?'no':''}"><input type="checkbox" value="${esc(f.k)}" ${on.has(f.k)?'checked':''} ${f.off?'disabled':''}>${f.img?`<img src="${f.img}" alt="">`:''}<span class="d">${esc(f.t)}<small>${esc(f.s)}</small></span></label></li>`).join('')}</ul>`).join('')||'<p>Nada con ese nombre.</p>';pie()};
+  const se=g=>abre.has(g.nombre)||!!$('#filtra')?.value.trim();
+  const pinta=()=>{$('#grupos').innerHTML=ver().map(g=>`<div class="cab-l"><h3>${plega?`<button class="pliega" data-pliega="${esc(g.nombre)}" aria-expanded="${se(g)}">${esc(g.nombre)} <span>${g.filas.length}</span></button>`:esc(g.nombre)}</h3>${g.filas[0].rel==='duda'?(g.filas.length>1?'<select id="qTodos" aria-label="Hacer lo mismo con todos"><option value="">Lo mismo con todos…</option><option value="no">No importar ninguno</option><option value="mismo">Son los mismos</option><option value="nueva">Son otras ediciones</option></select>':''):`<button data-g="${grupos.findIndex(x=>x.nombre===g.nombre)}"></button>`}</div>${!se(g)?'':`<ul class="filas">${g.filas.map(f=>fila(f)||`<li><label class="${f.off?'no':''}"><input type="checkbox" value="${esc(f.k)}" ${on.has(f.k)?'checked':''} ${f.off?'disabled':''}>${f.img?`<img src="${f.img}" alt="">`:''}<span class="d">${esc(f.t)}<small>${esc(f.s)}</small></span></label></li>`).join('')}</ul>`}`).join('')||'<p>Nada con ese nombre.</p>';pie()};
   pinta();if($('#filtra'))$('#filtra').oninput=pinta;
-  const pf=k=>todas.find(f=>f.k===k), pon2=(f,q)=>{f.dec.que=q;q==='mismo'||q==='nueva'?on.add(f.k):on.delete(f.k)};
+  const pf=k=>todas.find(f=>f.k===k), pon2=(f,q)=>{if(f.q.name&&q==='mismo')q='no';f.dec.que=q;q==='mismo'||q==='nueva'?on.add(f.k):on.delete(f.k)};
   $('#grupos').oninput=e=>{const k=e.target.dataset.nota;if(k)pf(k).dec.nota=e.target.value};
   $('#grupos').onchange=e=>{const k=e.target.dataset.que;if(k){pon2(pf(k),e.target.value);return pinta()}if(e.target.id==='qTodos'){todas.filter(f=>f.rel==='duda').forEach(f=>pon2(f,e.target.value));return pinta()}if(e.target.dataset.nota)return;e.target.checked?on.add(e.target.value):on.delete(e.target.value);pie()};
-  $('#grupos').onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;const l=grupos[b.dataset.g].filas.filter(f=>!f.off),t=l.every(f=>on.has(f.k));l.forEach(f=>t?on.delete(f.k):on.add(f.k));pinta()};
-  $('#atras').onclick=volver;$('#va').onclick=()=>seguir(on);
+  $('#grupos').onclick=e=>{const p=e.target.closest('[data-pliega]');if(p){const n=p.dataset.pliega;abre.has(n)?abre.delete(n):abre.add(n);pinta();[...document.querySelectorAll('[data-pliega]')].find(x=>x.dataset.pliega===n)?.focus({preventScroll:true});return}const b=e.target.closest('[data-g]');if(!b)return;const l=grupos[b.dataset.g].filas.filter(f=>!f.off),t=l.every(f=>on.has(f.k));l.forEach(f=>t?on.delete(f.k):on.add(f.k));pinta()};
+  $('#atras').onclick=volver;$('#va').onclick=()=>{
+    /* Con dudas sin contestar no se importa nada: se pregunta */
+    const l=sinDecidir();if(!l.length)return seguir(on);if($('#filtra'))$('#filtra').value='';l.forEach(f=>abre.add(grupos.find(g=>g.filas.includes(f)).nombre));pinta();mal(`Antes de importar, dime qué hago con ${l.length===1?'el que está en duda':`los ${l.length} que están en duda`}.`);
+    const s=document.querySelector(`[data-que="${l[0].k}"]`);if(s){s.scrollIntoView({block:'center'});s.focus({preventScroll:true})}};
 }
 function elige(solo){
   const g=(tipo,l)=>l.map(x=>{const [t,s]=titulo(tipo,x);return {k:tipo[0]+':'+x.id,t,s,on:solo===tipo[0]+':'+x.id}}).sort((a,b)=>b.on-a.on||a.t.localeCompare(b.t,'es',{numeric:true}));
@@ -89,18 +95,21 @@ async function crea(ip,id,w={vivo:()=>true,di(){}},todo=false){
   if(R.docs.length+falta.filter(x=>ld.some(f=>f.name===x)).length!==ld.length||J.libros.length!==lp.length)throw new Error('la copia no cuadra');
   return {blob,falta,papel:lp.length,digital:R.docs.length};
 }
-async function prepara(ip,id,todo,nom){
-  if(!ip.size&&!id.size){inicio();return mal('No hay cambios desde la última copia completa.')}
+const exportaTodo=directo=>prepara(new Set(libros.map(b=>b.id)),new Set(docs.map(f=>f.id)),true,'',directo);
+async function prepara(ip,id,todo,nom,directo){
+  if(!ip.size&&!id.size){inicio();return mal(todo?'Aún no hay nada que exportar en este dispositivo.':'No hay cambios desde la última copia completa.')}
   const w=trabajo('Preparando la copia'),ini=Date.now();let r;
   try{r=await crea(ip,id,w,todo)}catch(e){console.error(e);if(w.vivo()){inicio();mal(e.message==='zip too big'?'Son más de 4 GB. Elige qué exportar y haz varias copias.':'No se ha podido crear la copia. Prueba a exportar menos cosas de una vez.')}return}
   if(!r)return;
   const uno=ip.size+id.size===1?safeName(ip.size?libros.find(b=>ip.has(b.id)).titulo:tituloDe(docs.find(f=>id.has(f.id)))[0]).slice(0,60):'';
   const nombre=`${todo?'Biblioteca completa':nom||uno||'Biblioteca selección'} ${hoy()}.zip`;
   pon(`<h2>Copia lista</h2><div class="listo">${ICO.ok}<b>${esc(nombre)}</b><p>${[r.papel&&plural(r.papel,'libro en papel','libros en papel'),r.digital&&plural(r.digital,'documento','documentos'),tam(r.blob.size)].filter(Boolean).join(', ')}</p><p>Comprobada: se puede leer entera</p></div>
-    ${r.falta.length?`<p class="aviso mal">No se ha podido incluir: ${esc(r.falta.join(', '))}</p>`:''}<p style="margin-top:14px">${matchMedia('(pointer:coarse)').matches?'Pulsa Guardar y elige dónde: en Archivos, iCloud Drive, correo o AirDrop.':'Se descargará en este ordenador. Guárdala también en la nube o en otro disco.'}</p>
-    <div class="pie-f"><button class="btn" id="atras">Volver</button><button class="btn pri fin" id="guarda">Guardar</button></div>`);
+    ${r.falta.length?`<p class="aviso mal">No se ha podido incluir: ${esc(r.falta.join(', '))}</p>`:''}<p style="margin-top:14px">${matchMedia('(pointer:coarse)').matches?'Mándala al otro dispositivo por AirDrop, correo o WhatsApp, o guárdala en Archivos o iCloud Drive.':'Se descargará en este ordenador. Guárdala también en la nube o en otro disco.'}</p>
+    <div class="pie-f"><button class="btn" id="atras">Volver</button><button class="btn pri fin" id="guarda">${matchMedia('(pointer:coarse)').matches?'Guardar o enviar':'Guardar'}</button></div>`);
   $('#atras').onclick=()=>inicio();
-  $('#guarda').onclick=async()=>{if(!await entrega(nombre,r.blob))return;if(todo&&!r.falta.length)Datos.anotaCopia(ini);inicio('Copia guardada: '+nombre)};
+  $('#guarda').onclick=async()=>{if(!await entrega(nombre,r.blob))return;if(todo&&!r.falta.length)Datos.anotaCopia(ini);inicio('Copia guardada: '+nombre+(todo?'. En el otro dispositivo, abre la app, pulsa Copia, «Importar» y elige este archivo.':''))};
+  /* En un ordenador se descarga sola; en un móvil hace falta un toque */
+  if(directo&&!matchMedia('(pointer:coarse)').matches)$('#guarda').click();
 }
 const huecos=()=>libros.filter(b=>Datos.leFalta(b).length);
 /* ---------- Plantilla: un archivo que la IA lee una vez y sigue en cada tanda de fotos ---------- */
@@ -259,6 +268,15 @@ function compara({papel,digital}){
     const [t,s]=titulo('digital',a);filas.push({k:'d'+n,tipo:'digital',est,x,m,t,s,peso:m?0:a.size,off:!x.get})});
   return filas;
 }
+/* Un documento nuevo por su nombre puede estar ya: con el mismo contenido y otro nombre (es el mismo) o con el mismo título y otro contenido (se pregunta) */
+async function mismoFichero(filas){
+  const de=m=>[llano(tituloDe(m).join(' ').replace(/[_\s]+/g,' ').replace(/ ?\(\d+\)$/,'').trim()),m.ext].join('|'), usado=new Set(filas.filter(f=>f.tipo==='digital'&&f.m).map(f=>f.m.id));
+  for(const f of filas){if(f.tipo!=='digital'||f.m||!f.x.get)continue;const a=f.x.m;
+    for(const d of docs.filter(d=>d.size===a.size&&!usado.has(d.id))){const [x,y]=await Promise.all([f.x.get(),Datos.lee(V,'data',d.id)]).catch(()=>[]);if(!x||!y)continue;const p=new Uint8Array(x),q=new Uint8Array(y);if(p.length!==q.length||p.some((v,i)=>v!==q[i]))continue;
+      f.m=d;f.peso=0;usado.add(d.id);const mod=a.mod||a.added||0;f.est=lectura(a)===lectura(d)?'igual':mod>(d.mod||d.added||0)?'reciente':'anterior';break}
+    if(f.m||f.est==='borrado')continue;const q=docs.find(d=>!usado.has(d.id)&&de(d)===de({...a,ext:a.ext||a.name.split('.').pop().toLowerCase()}));if(q){f.est='duda';f.q=q;f.dec={que:'',nota:''}}}
+  return filas;
+}
 async function deshaz(l){
   const p=l.filter(x=>x.tipo==='papel'),d=l.filter(x=>x.tipo!=='papel');
   if(p.length)await tx(P,['libros','fotos'],(L,F)=>p.forEach(x=>{if(x.m){L.put(x.m);if(x.foto)F.put(x.foto,x.id);else F.delete(x.id)}else{L.delete(x.id);F.delete(x.id)}}));
@@ -296,17 +314,17 @@ async function abreCopias(files,pegado){
     if(T.papel.length+T.digital.length){inicio();return mal('Has elegido copias y documentos a la vez. Ábrelos por separado.')}
     try{await Datos.deja('subir',T.otros);location.href='digital/?subir'}catch(e){inicio();mal('No se han podido abrir. Puede que falte espacio.')}return;
   }
-  const filas=compara(T);if(!filas.length){inicio();return mal('Esa copia está vacía.')}
+  const filas=await mismoFichero(compara(T));if(!w.vivo())return;if(!filas.length){inicio();return mal('Esa copia está vacía.')}
   revisa(filas,T);
 }
 async function revisa(filas,T,modo='inc'){
   const fecha=T.fecha, cambia=T.total?`<div class="seg" style="margin:4px 0 12px"><button id="mInc" aria-pressed="${modo==='inc'}">Incremental</button><button id="mTot" aria-pressed="${modo==='tot'}">Total</button></div><p class="nota"><a href="guia.html#importar">¿Cuál elijo?</a></p>`:'', ata=()=>{if(T.total){$('#mInc').onclick=()=>revisa(filas,T);$('#mTot').onclick=()=>revisa(filas,T,'tot')}};
   if(modo==='tot')return revisaTotal(filas,T,cambia,ata);
-  const gr=Object.entries(EST).map(([e,[n,on]])=>({nombre:n,filas:filas.filter(f=>f.est===e).map(f=>({k:f.k,t:f.t,img:f.x.mini&&e!=='igual'?f.img=f.img||URL.createObjectURL(f.x.mini):'',s:(f.tipo==='papel'?['En papel',f.s]:[f.s]).filter(Boolean).join(', ')+(f.off?'. Falta el fichero en la copia':''),on,off:f.off||e==='igual',...(f.q?{q:f.q,dec:f.dec,rel:f.est==='duda'?'duda':'otra'}:{})}))})).filter(g=>g.filas.length);
+  const gr=Object.entries(EST).map(([e,[n,on]])=>({nombre:n,filas:filas.filter(f=>f.est===e).map(f=>({k:f.k,t:f.t,img:f.x.mini&&e!=='igual'?f.img=f.img||URL.createObjectURL(f.x.mini):'',s:(f.tipo==='papel'?['En papel',f.s]:[f.s]).filter(Boolean).join(', ')+(f.off?'. Falta el fichero en la copia':''),on,off:f.off||e==='igual',...(f.q?{q:f.q,dec:f.dec,rel:f.est==='duda'?'duda':'otra'}:{})}))})).filter(g=>g.filas.length).sort((a,b)=>(b.filas[0].rel==='duda')-(a.filas[0].rel==='duda'));
   let hueco='';try{const q=await navigator.storage.estimate(),peso=filas.reduce((s,f)=>s+(f.peso||0),0);if(q.quota&&peso>q.quota-q.usage)hueco=`<p class="aviso mal">Ocupa ${tam(peso)} y quedan unos ${tam(Math.max(0,q.quota-q.usage))} libres. Elige solo una parte.</p>`}catch(e){}
   const nuevo=filas.some(f=>f.est!=='igual');
-  casillas(`<h2>Esto trae la copia</h2><p>${fecha?'Guardada el '+esc(cuando(fecha))+'. ':''}${filas.some(f=>f.est==='duda')?'De algunos no sé si son los que ya tienes: dime qué hago. ':''}${nuevo?'Marca lo que quieres traer. Lo demás se queda como está y no se borra nada.':'Ya lo tienes todo igual en este dispositivo.'}${T.repetidos?` Había ${plural(T.repetidos,'repetido','repetidos')}: ya están unidos.`:''}</p>${T.cortado?'<p class="aviso">La respuesta de la IA estaba cortada. Aquí están los libros que llegaron enteros; pídele los que falten.</p>':''}${cambia}${hueco}`,gr,
-    n=>n?`Importar ${n}`:'Importar',on=>importa(filas.filter(f=>on.has(f.k)),filas,fecha),()=>inicio());ata();
+  casillas(`<h2>Esto trae la copia</h2><p>${fecha?'Guardada el '+esc(cuando(fecha))+'. ':''}${filas.some(f=>f.est==='duda')?'<b>De algunos no sé si son los que ya tienes: dime qué hago.</b> ':''}${nuevo?'Marca lo que quieres traer. Lo demás se queda como está y no se borra nada.':'Ya lo tienes todo igual en este dispositivo.'}${T.repetidos?` Había ${plural(T.repetidos,'repetido','repetidos')}: ya están unidos.`:''}</p>${T.cortado?'<p class="aviso">La respuesta de la IA estaba cortada. Aquí están los libros que llegaron enteros; pídele los que falten.</p>':''}${cambia}${hueco}`,gr,
+    n=>n?`Importar ${n}`:'Importar',on=>importa(filas.filter(f=>on.has(f.k)),filas,fecha),()=>inicio(),true);ata();
 }
 /* Total: este dispositivo queda igual que la copia. Solo con una copia completa, y borra lo que no esté en ella */
 function revisaTotal(filas,T,cambia,ata){
@@ -325,7 +343,7 @@ async function importa(l,todas,fecha,sobra){
   for(const f of l){
     if(!w.vivo())break;w.di(`${++hechos} de ${l.length}: ${f.t}`,hechos/l.length);
     /* Lo decidido a mano */
-    if(f.q&&!sobra){if(f.est==='duda'&&f.dec.que==='mismo'){f.m=libros.find(b=>b.id===f.q.id);f.est='completa'}else f.x={...f.x,libro:conNota(f.x.libro,f.dec.nota)}}
+    if(f.q&&!sobra&&f.tipo==='papel'){if(f.est==='duda'&&f.dec.que==='mismo'){f.m=libros.find(b=>b.id===f.q.id);f.est='completa'}else f.x={...f.x,libro:conNota(f.x.libro,f.dec.nota)}}
     try{const foto=!sobra&&f.m&&f.m.foto?await Datos.lee(P,'fotos',f.m.id):null,id=await aplica(f,!!sobra);hecho.push({tipo:f.tipo,id,m:f.m,foto});f.m?act++:n++}catch(e){console.error(e);if(e&&e.name==='QuotaExceededError'){lleno=true;falla.push(...l.slice(l.indexOf(f)).map(x=>x.t));break}falla.push(f.t)}
   }
   /* Lo que sobra se quita al final, y solo si todo lo demás ha entrado bien */
@@ -350,11 +368,12 @@ addEventListener('paste',e=>{if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||!e.
   try{[P,V]=await Promise.all([Datos.abrePapel(),Datos.abreVisor()]);await relee()}catch(e){console.error(e);pon('<p class="aviso mal">Este navegador no deja leer tus datos. Abre la app en una ventana normal, no privada.</p>');return}
   const q=new URLSearchParams(location.search), h=location.hash;if(location.search||h)history.replaceState(null,'',location.pathname);
   if(q.has('abrir')){const f=await Datos.recoge('copia').catch(()=>[]);if(f.length){inicio();return abreCopias(f)}}
+  if(q.has('todo'))return exportaTodo(true);if(q.has('grande')){inicio('Esa copia es muy grande. Ábrela desde aquí, en «Abrir una copia».');return $('#importar').scrollIntoView()}
   if(q.has('plantilla'))return plantilla(matchMedia('(pointer:coarse)').matches?'texto':'archivo');if(q.has('pegar'))return pega();if(q.has('completar')){const u=q.get('completar');return completar(0,libros.some(b=>b.id===u&&Datos.leFalta(b).length)?u:undefined)}
   if(q.get('papel')==='varios'){let l=[];try{l=JSON.parse(sessionStorage.getItem('biblioteca_elegidos'))||[]}catch(e){}const s=new Set(l.filter(i=>libros.some(b=>b.id===i)));if(s.size)return prepara(s,new Set(),false)}
   if(q.get('digital')==='varios'){let l=[];try{l=JSON.parse(sessionStorage.getItem('biblioteca_elegidos'))||[]}catch(e){}const s=new Set(l.filter(i=>docs.some(f=>f.id===i)));if(s.size)return prepara(new Set(),s,false)}
   if(q.get('papel')&&libros.some(b=>b.id===q.get('papel')))return elige('p:'+q.get('papel'));
   inicio();if(h==='#importar')$('#importar').scrollIntoView();
 })();
-globalThis.Copia={creaCompletar,creaPlantilla,crea,leeCopias,compara,aplica,relee,datos:()=>({libros,docs})};
+globalThis.Copia={creaCompletar,creaPlantilla,crea,leeCopias,compara,mismoFichero,aplica,relee,datos:()=>({libros,docs})};
 }

@@ -119,6 +119,8 @@ function indice(l){
 }
 /* Lo que se pregunta cuando no se sabe si es la misma edición. d = {que, nota} */
 function controlEd(esc,{rel,k,d,q}){
+  /* Un documento: el mismo título, pero otro fichero */
+  if(q.name)return `<div class="decide"><small>Tienes «${esc(tituloDe(q)[0])}», pero el fichero no es igual (${esc(q.name)}, ${(q.size/1e6).toLocaleString('es',{maximumFractionDigits:2})} MB).</small><select data-que="${esc(k)}" aria-label="Qué hacer con ${esc(q.name)}"><option value="">Elige qué hacer</option><option value="no" ${d.que==='no'?'selected':''}>Es el mismo: no importarlo</option><option value="nueva" ${d.que==='nueva'?'selected':''}>Es otro: añadirlo también</option></select></div>`;
   const ed=describeEd(q);
   return `<div class="decide"><small>${q.estado==='deseo'?'En «Lo quiero» está':'Tienes'} «${esc(q.titulo)}»${ed?' ('+esc(ed)+')':', sin datos de la edición'}. ${rel==='otra'?'Esta es otra edición: se añade aparte.':'No sé si es la misma edición.'}</small>${rel==='duda'?`<select data-que="${esc(k)}" aria-label="Qué hacer con ${esc(q.titulo)}"><option value="">Elige qué hacer</option><option value="no" ${d.que==='no'?'selected':''}>No importarlo</option><option value="mismo" ${d.que==='mismo'?'selected':''}>Es el mismo: completar lo que falte</option><option value="nueva" ${d.que==='nueva'?'selected':''}>Es otra edición: añadirla aparte</option></select>`:''}${rel==='otra'||d.que==='mismo'||d.que==='nueva'?`<input data-nota="${esc(k)}" value="${esc(d.nota||'')}" placeholder="Nota de la edición (opcional): bolsillo, firmado…" aria-label="Nota de la edición" autocomplete="off">`:''}</div>`;
 }

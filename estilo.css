@@ -278,3 +278,11 @@ header{position:sticky;top:var(--sube,0px);z-index:21}
 .leidas a{display:block;color:inherit;text-decoration:none}
 /* El tirador de las hojas que se cierran deslizando */
 @media(pointer:coarse) and (max-width:899px){.hoja{position:relative}.hoja::before,dialog#menu::before,dialog#settings::before{content:"";position:absolute;top:6px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--linea)}}
+
+/* Cabecera: Copia a la vista y Añadir más pequeño */
+header .fila{position:relative}.copia-caja{position:static}.copia-caja .menu{right:0;width:20rem}@media(max-width:1136px){.copia-caja .menu{right:18px}}
+header #copiaBtn{display:inline-flex;align-items:center;gap:6px;padding:0 .75rem;background:none;border-color:#ffffff40;color:inherit;font-weight:600}header .btn.mas-b{display:inline-flex;align-items:center;gap:5px;padding:0 .8rem 0 .6rem}
+@media(max-width:560px){header .btn.mas-b{width:2.75rem;padding:0;justify-content:center}.mas-b span{display:none}header .fila{gap:8px}}header h1{white-space:nowrap}@media(max-width:359px){header h1{font-size:1.12rem!important}header .fila{gap:6px}header #menuBtn,header .btn.mas-b{width:2.5rem}#copiaBtn span{display:none}header #copiaBtn{width:2.5rem;padding:0;justify-content:center}}
+.menu .cop2 b{display:block;font-weight:600;color:var(--tinta)}.menu .cop2 small{display:block;font-size:.88rem;line-height:1.35}
+/* Grupos que se despliegan al revisar una copia */
+.cab-l .pliega{display:flex;align-items:center;gap:8px;color:var(--tinta);font:inherit;text-align:left}.pliega::before{content:"";flex:none;border:5px solid transparent;border-left:7px solid var(--laton);border-right:0;transition:transform .15s}.pliega[aria-expanded=true]::before{transform:rotate(90deg)}.pliega span{color:var(--tinta2);font-family:Cabin,sans-serif;font-size:1rem}

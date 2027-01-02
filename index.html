@@ -31,7 +31,8 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <header><div class="ancho fila">
   <img src="icono-192.png" alt="">
   <div class="marca"><h1>Mi biblioteca</h1><p id="resumen">&nbsp;</p></div>
-  <button class="btn pri" id="addBtn">Añadir</button>
+  <div class="menu-caja copia-caja"><button class="btn" id="copiaBtn" aria-haspopup="true" aria-expanded="false" title="Exportar o importar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg><span>Copia</span></button><div class="menu" id="copiaMenu" hidden></div></div>
+  <button class="btn pri mas-b" id="addBtn" aria-label="Añadir"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Añadir</span></button>
   <div class="menu-caja">
     <button class="btn" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-label="Más opciones">⋯</button>
     <div class="menu" id="menu" hidden></div>
@@ -68,7 +69,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="recorte.js"></script><script defer src="portadas.js"></script><script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='7.9';
+const VERSION='8.0';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -288,11 +289,11 @@ const DIA=864e5;
 const sueltos=()=>{const c=Datos.copiaVisor();return docs.filter(f=>f.added>c).length};
 function pintaAvisos(){
   const a=[];
-  if(errorGuardar)a.push(`<div class="aviso mal" role="alert"><p>${errorGuardar}</p><button class="btn" data-hacer="copia">Guardar copia</button></div>`);
+  if(errorGuardar)a.push(`<div class="aviso mal" role="alert"><p>${errorGuardar}</p><button class="btn" data-hacer="todo">Guardar copia</button></div>`);
   else if(!navigator.onLine)a.push('<div class="aviso"><p>Sin conexión. Puedes usar la biblioteca con normalidad; solo falta buscar datos de libros nuevos.</p></div>');
   const dias=P.copia?Math.floor((Date.now()-P.copia)/DIA):null;
   if(!errorGuardar&&(books.length||docs.length)&&(P.cambios||0)+sueltos()>=5&&(dias===null||dias>=30)&&Date.now()>(P.luego||0))
-    a.push(`<div class="aviso"><p>${dias===null?'Aún no has guardado ninguna copia.':`Tu última copia es de hace ${dias} días.`} Todo está solo en este dispositivo.</p><button class="btn pri" data-hacer="copia">Guardar copia</button><button class="btn" data-hacer="luego">Más tarde</button></div>`);
+    a.push(`<div class="aviso"><p>${dias===null?'Aún no has guardado ninguna copia.':`Tu última copia es de hace ${dias} días.`} Todo está solo en este dispositivo.</p><button class="btn pri" data-hacer="todo">Guardar copia</button><button class="btn" data-hacer="luego">Más tarde</button></div>`);
   $('#avisos').innerHTML=a.join('');
 }
 
@@ -877,7 +878,7 @@ function menu(si){
   m.innerHTML=`<button data-hacer="resumen">Lecturas</button><button data-hacer="guia">Guía</button><button data-hacer="copia">Importar y exportar</button><hr>
   <button data-hacer="tema">Aspecto <span>${{claro:'Claro',oscuro:'Oscuro'}[P.tema]||'Automático'}</span></button><button data-hacer="letra">Letra <span>${P.letra==='grande'?'Grande':'Normal'}</span></button><button data-hacer="fuentes">Datos de los libros <span>${P.google?'Con Google':'Básicos'}</span></button><button data-hacer="comparte">Compartir la app</button><hr><button data-hacer="vacia" style="color:var(--rojo)">Vaciar los libros en papel</button><p class="nota" style="margin:4px .7rem">Versión ${VERSION}</p>`;
 }
-const HACER={fotos:()=>Lote.fotos(),fuentes:()=>fuentes(),plantilla:()=>{location.href='copia.html?plantilla'},serie:()=>Lote.serie(),lote:()=>Lote.abre(),cierra,guia:()=>{location.href='guia.html'},importa:()=>{location.href='copia.html?pegar'},copia:()=>{location.href='copia.html'+($('#velo').hidden?'':'#importar')},comparte,vacia,escanea:()=>escanea(),nuevo:()=>edita(null),resumen:()=>resumen(),deseo:()=>edita(null,{estado:'deseo'}),
+const HACER={todo:()=>{location.href='copia.html?todo'},fotos:()=>Lote.fotos(),fuentes:()=>fuentes(),plantilla:()=>{location.href='copia.html?plantilla'},serie:()=>Lote.serie(),lote:()=>Lote.abre(),cierra,guia:()=>{location.href='guia.html'},importa:()=>{location.href='copia.html?pegar'},copia:()=>{location.href='copia.html'+($('#velo').hidden?'':'#importar')},comparte,vacia,escanea:()=>escanea(),nuevo:()=>edita(null),resumen:()=>resumen(),deseo:()=>edita(null,{estado:'deseo'}),
   nuevoBusca:()=>{const q=busca.trim(),i=isbn13(q),e=estado==='deseo'?{estado}:{};edita(null,i?{isbn:i,...e}:{titulo:q,...e})},
   limpia:()=>{busca='';$('#q').value='';estado='';generos.clear();pinta()},
   luego:()=>{pref({luego:Date.now()+3*DIA});pintaAvisos()},
@@ -908,6 +909,7 @@ addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.rem
 addEventListener('drop',e=>{document.body.classList.remove('suelta');if(!e.dataTransfer.files.length)return;e.preventDefault();recibe([...e.dataTransfer.files])});
 addEventListener('paste',e=>{if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||!e.clipboardData)return;const fs=[...e.clipboardData.files];if(fs.length){e.preventDefault();if(pegaFoto&&/^image\//.test(fs[0].type))return pegaFoto(fs[0]);return recibe(fs)}
   const s=e.clipboardData.getData('text');if(leeJSON(s)&&cierra())trae([new File([s],'texto pegado.json',{type:'application/json'})])});
+Vistas.copia('');
 $('#menuBtn').onclick=e=>{e.stopPropagation();menu($('#menu').hidden)};
 $('#addBtn').onclick=anade;$('#escaneaBtn').onclick=()=>escanea();
 let tB;$('#q').oninput=e=>{busca=e.target.value;clearTimeout(tB);tB=setTimeout(()=>{pintaLista();pintaSel()},110)};

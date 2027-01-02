@@ -44,7 +44,10 @@ def importa(p, f, web=None):
     p.wait_for_selector("#abre", state="attached"); p.set_input_files("#abre", f); p.wait_for_selector("#va")
 
 
-def va(p): p.click("#va"); p.wait_for_selector(".listo")
+def va(p):
+    for s in p.locator("select[data-que]").all():          # lo que quede en duda, fuera
+        if not s.input_value(): s.select_option("no")
+    p.click("#va"); p.wait_for_selector(".listo")
 
 
 datos = lambda p: p.evaluate("Copia.datos()")
@@ -229,7 +232,7 @@ def test_la_ia_no_pisa_ni_repite(ctx, web, tmp_path):
     L = {x["titulo"]: x for x in datos(p)["libros"]}; assert len(L) == 4
     c = L["Cien años de soledad"]; assert (c["editorial"], c["valoracion"], c["estado"], c["foto"], c["id"]) == ("Cátedra", 5, "leido", True, "b-1") and c["autor"] == "Gabriel García Márquez"
     assert L["Nada"]["editorial"] == "Destino" and not L["Nada"]["foto"] and L["Patria"]["foto"]
-    importa(p, [a, b], web); assert p.is_disabled("#va")          # otra vez los mismos: nada que hacer
+    importa(p, [a, b], web); [s.select_option("no") for s in p.locator("select[data-que]").all()]; assert p.is_disabled("#va")          # otra vez los mismos: nada que hacer
     p.goto(web); p.click("h3 button:has-text('Patria')"); p.click("#edita"); p.click("#bBorra"); p.wait_for_function("books.length==3")
     importa(p, b, web); assert p.is_visible("text=Los eliminaste aquí") and p.is_disabled("#va")
 
@@ -638,7 +641,7 @@ def test_misma_cabecera_en_papel_y_digital(ctx, web, w):
     mide = """()=>[...document.querySelectorAll('header,header h1,header p,header .btn,.pest,.pest>*,.busca')].map(e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return [e.tagName==='BUTTON'&&e.closest('.pest')?'A':e.tagName,...(e.tagName==='P'||e.matches('.busca')?[r.x,r.y,r.height]:[r.x,r.y,r.width,r.height]).map(Math.round),c.color,c.fontSize,c.fontWeight,c.borderRadius,c.backgroundColor].join()})"""
     p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="X", sinopsis="s", added=1)]); p.set_viewport_size(dict(width=w, height=844)); a = p.evaluate(mide); d = digitales(ctx, web, 2, w=w); b = d.evaluate(mide)
     q = lambda l: [x for x in l if not x.startswith("A,")]; assert q(a) == q(b); pos = lambda l: [x.split(",")[1:5] for x in l if x.startswith("A,")]; assert pos(a) == pos(b) and len(pos(a)) == 4
-    p.click("#menuBtn"); d.click("#menuBtn"); r = [x.evaluate("(r=>[r.x,r.y,r.width].map(Math.round))(document.querySelector('.menu').getBoundingClientRect())") for x in (p, d)]; assert r[0] == r[1]; assert d.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    p.click("#menuBtn"); d.click("#menuBtn"); r = [x.evaluate("(r=>[r.x,r.y,r.width].map(Math.round))(document.querySelector('.menu:not([hidden])').getBoundingClientRect())") for x in (p, d)]; assert r[0] == r[1]; assert d.evaluate("document.documentElement.scrollWidth<=innerWidth")
     d.click("text=Aspecto"); assert d.is_visible("#mas >> text=Claro") and d.evaluate("document.documentElement.dataset.tema") == "claro"; d.click("#mas >> text=Este dispositivo"); assert d.is_visible("#settings >> text=2 documentos") and not d.is_visible("#mas")
 
 
@@ -723,3 +726,30 @@ def test_boton_de_ocultar_barras_y_colores(ctx, web):
     p = digitales(ctx, web, 2); fondo = lambda s: p.evaluate("s=>getComputedStyle(document.querySelector(s)).backgroundColor", s); a = fondo(".leer"); p.click(".leer >> nth=0"); p.wait_for_selector(".rhint >> text=Ocultar o ver las barras"); p.click("[data-r=solo]"); assert not p.is_visible(".rbot") and not p.is_visible(".rhint")
     p.mouse.click(370, 350); p.wait_for_timeout(300); p.mouse.click(195, 350); assert p.inner_text(".solo") == "Dejar fijas"; p.click(".solo"); assert p.is_visible(".rbot") and p.inner_text(".solo") == "Ocultar barras"; assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
     p.click("[data-r=close]"); p.wait_for_selector(".leer.sigue-l"); assert fondo(".leer.sigue-l") != a and fondo(".leer:not(.sigue-l)") == a; p.click(".leer.sigue-l"); p.wait_for_selector(".rtext"); assert not p.is_visible(".rhint")
+
+
+def test_exportar_e_importar_desde_la_cabecera(ctx, web, nav, tmp_path):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="X", sinopsis="s", added=1), dict(id="b-2", titulo="Rayo", autor="Y", sinopsis="s", added=2)]); p.click("#copiaBtn"); p.click("[data-copia=todo]"); p.wait_for_selector("text=Copia lista")
+    with p.expect_download() as d: p.click("#guarda")
+    f = str(tmp_path / "todo.zip"); d.value.save_as(f); p.wait_for_selector("text=En el otro dispositivo")
+    c, q = otro(nav, web); q.goto(web); q.click("#copiaBtn")
+    with q.expect_file_chooser() as e: q.click("[data-copia=trae]")
+    e.value.set_files(f); q.wait_for_selector("#va"); assert q.inner_text("#va") == "Importar 2"; va(q)
+    q.goto(web + "digital/"); q.click("#copiaBtn")
+    with q.expect_file_chooser() as e: q.click("[data-copia=trae]")
+    e.value.set_files(f); q.wait_for_selector("text=Ya lo tienes todo igual"); assert q.is_disabled("#va"); c.close()
+
+
+def test_una_duda_no_se_salta(ctx, web, tmp_path):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="X", sinopsis="s", added=1)]); f = json_ia(tmp_path / "x.json", dict(titulo="Nemo", autor="X", editorial="E"), *[dict(titulo=f"Libro {i}", autor="Z") for i in range(10)])
+    importa(p, f, web); assert p.locator("[data-que]").count() == 1 and not p.is_visible("text=Libro 3"); p.click("[data-pliega=Nuevos]"); assert p.is_visible("text=Libro 3"); p.click("#va"); p.wait_for_selector("text=Antes de importar, dime"); assert len(datos(p)["libros"]) == 1
+    p.select_option("[data-que]", "no"); assert p.inner_text("#va") == "Importar 10"; va(p); assert len(datos(p)["libros"]) == 11
+
+
+def test_documentos_repetidos_con_otro_nombre(ctx, web, nav, tmp_path):
+    def sube(pg, l): pg.goto(web + "digital/"); pg.set_input_files("#pick", [dict(name=n, mimeType="text/plain", buffer=b) for n, b in l]); pg.wait_for_function(f"document.querySelectorAll('.file').length==={len(l)}")
+    A, B, C = b"Uno. " * 900, b"Dos. " * 900, b"Tres. " * 700; p = ctx.new_page(); sube(p, [("Faro.txt", A), ("Mar.txt", B), ("Sol.txt", C)]); p.goto(web + "copia.html?todo"); p.wait_for_selector("text=Copia lista")
+    with p.expect_download() as d: p.click("#guarda")
+    f = str(tmp_path / "d.zip"); d.value.save_as(f); c, q = otro(nav, web); sube(q, [("Faro renombrado.txt", A), ("Mar.txt", B + b"mas")]); importa(q, f, web)
+    assert q.locator("[data-que]").count() == 1 and q.is_visible("text=pero el fichero no es igual"); q.select_option("[data-que]", "no"); assert q.inner_text("#va") == "Importar 1"; va(q); assert sorted(x["name"] for x in datos(q)["docs"]) == ["Faro renombrado.txt", "Mar.txt", "Sol.txt"]
+    importa(q, f, web); q.select_option("[data-que]", "nueva"); va(q); assert len(datos(q)["docs"]) == 4; c.close()

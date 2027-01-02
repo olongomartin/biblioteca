@@ -48,6 +48,19 @@ function amplia(el,titulo){
   d.innerHTML='<button type="button" class="cerrar" aria-label="Cerrar">×</button><img alt="">';d.lastChild.src=i.src;d.lastChild.alt='Portada de '+titulo;
   d.addEventListener('keydown',e=>e.stopPropagation());d.addEventListener('click',e=>{if(e.target!==d.lastChild)d.close()});d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal();
 }
+/* El botón Copia de la cabecera: llevarse todo en un archivo, o traer el de otro dispositivo. Lo demás está en copia.html */
+function copia(raiz){
+  const b=document.querySelector('#copiaBtn'),m=document.querySelector('#copiaMenu'),op=(k,t,s)=>`<button data-copia="${k}"><span class="cop2"><b>${t}</b><small>${s}</small></span></button>`;
+  m.innerHTML=op('todo','Exportar todo','Un archivo con todos tus libros y documentos')+op('trae','Importar','Abre el archivo de otro dispositivo. No repite lo que ya tienes')+'<hr>'+op('mas','Más opciones','Solo una parte, solo los cambios, Excel o tu IA')+'<input type="file" id="copiaFich" multiple hidden>';
+  const f=m.querySelector('input'),pon=si=>{m.hidden=!si;b.setAttribute('aria-expanded',!!si)};
+  b.onclick=()=>pon(m.hidden);document.addEventListener('click',e=>{if(!m.hidden&&!e.composedPath().includes(b.parentNode))pon(false)});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!m.hidden){pon(false);b.focus()}});
+  m.onclick=e=>{const k=e.target.closest('[data-copia]')?.dataset.copia;if(!k)return;if(k==='trae')return f.click();pon(false);location.href=raiz+'copia.html'+(k==='todo'?'?todo':'')};
+  f.onchange=async()=>{const l=[...f.files];f.value='';if(!l.length)return;const t=m.querySelector('[data-copia=trae] small');t.textContent='Abriendo…';
+    /* Una copia enorme no se pasa de una página a otra: se abre allí directamente */
+    if(l.reduce((s,x)=>s+x.size,0)<2e8)try{await Datos.deja('copia',l);location.href=raiz+'copia.html?abrir';return}catch(e){console.error(e)}
+    location.href=raiz+'copia.html?grande'};
+}
 /* En el móvil, una hoja se cierra tirando de ella hacia abajo. Solo si está arriba del todo, y nunca desde un campo o algo que se arrastra */
 function desliza(hoja,sube,cierra){
   let y0=null,x0=0,dy=0,t0=0,tira=false;const suelta=()=>{hoja.style.transition='transform .18s';hoja.style.transform='';setTimeout(()=>{hoja.style.transition=''},200)};
@@ -60,5 +73,5 @@ function desliza(hoja,sube,cierra){
 }
 /* Los botones de vista: con dibujo; en el móvil solo se ve el dibujo, para que quepan en una línea */
 const boton=(k,t)=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${{fichas:'M4 4h6.500v7H4zM13.500 4H20v7h-6.500zM4 14h6.500v6H4zM13.500 14H20v6h-6.500z',lista:'M4 6h3M10.500 6H20M4 12h3M10.500 12H20M4 18h3M10.500 18H20',estanteria:'M3 20h18M5 20V5h4v15M9 20V8h4v12M14.500 8.500l3.700-1L21 19.500'}[k]}"/></svg><span>${t}</span>`;
-return {desliza,boton,amplia,huella,letra,tramos,estanteria,repite,globo,esconde,toque};
+return {copia,desliza,boton,amplia,huella,letra,tramos,estanteria,repite,globo,esconde,toque};
 })();
