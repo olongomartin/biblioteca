@@ -493,7 +493,7 @@ def test_cambiar_la_portada_de_un_digital(ctx, nav, web, tmp_path):
     p = ctx.new_page(); p.goto(web + "digital/"); p.set_input_files("#pick", dict(name="Cuento.txt", mimeType="text/plain", buffer=b"Hola mundo. " * 99)); p.click("[data-r=close]")
     f0 = exporta(p, web, tmp_path / "a.zip"); c = nav.new_context(accept_downloads=True); q = c.new_page(); importa(q, f0, web); va(q)
     p.goto(web + "digital/"); p.click("[data-a=menu]"); assert not p.locator("[data-a=tapa0]").count()
-    with p.expect_file_chooser() as e: p.click(".acting [data-a=tapa]")
+    with p.expect_file_chooser() as e: p.click(".op-tapa [data-a=tapa]")
     e.value.set_files(img("red")); p.click(".rec .si"); p.wait_for_selector("text=Portada cambiada"); assert p.locator(".file .tapa img").count() == 1; p.reload(); p.wait_for_selector(".file .tapa img")
     f = exporta(p, web, tmp_path / "b.zip"); importa(q, f, web); va(q); q.goto(web + "digital/"); q.wait_for_selector(".file .tapa img")
     p.goto(web + "digital/"); p.click("[data-a=menu]"); p.click("[data-a=tapa0]"); p.wait_for_selector("text=Vuelve a tener"); p.click("[data-a=menu]"); assert not p.locator("[data-a=tapa0]").count(); p.keyboard.press("Escape"); assert p.locator(".file .tapa img").count() == 0
@@ -691,3 +691,29 @@ def test_cerrar_deslizando(ctx, web):
     p.click("[data-abre=b-1]"); p.evaluate(TIRA, [".ficha-c h2", -200, 5]); assert ab(); p.evaluate("document.querySelector('#velo').scrollTop=300"); p.evaluate(TIRA, [".ficha-c h2", 200, 5]); assert ab(); p.evaluate("document.querySelector('#velo').scrollTop=0"); p.evaluate(TIRA, [".ficha-c h2", 200, 5]); assert not ab()
     p.click("[data-abre=b-1]"); p.click("#edita"); p.fill("#f_titulo", "Otro"); p.once("dialog", lambda d: d.dismiss()); p.evaluate(TIRA, [".hoja-c h2", 200, 5]); assert ab() and p.input_value("#f_titulo") == "Otro"; p.wait_for_function("!document.querySelector('#hoja').style.transform")
     d = digitales(ctx, web, 2); d.click("[data-a=menu] >> nth=0"); d.evaluate(TIRA, ["#menu h2", 200, 5]); assert not d.is_visible("#menu"); d.click("[data-a=menu] >> nth=0"); assert d.is_visible("#menu") and not d.evaluate("document.querySelector('#menu').style.transform")
+
+
+def test_la_portada_se_cambia_igual_en_digitales(ctx, web):
+    p = digitales(ctx, web, 2); p.click("[data-a=menu] >> nth=0"); assert p.locator(".op-tapa button").all_inner_texts() == ["Poner foto", "Buscar portada"]
+    with p.expect_file_chooser() as c: p.click("[data-a=tapa]")
+    c.value.set_files(img("blue", t=(200, 300))); p.click(".rec .si"); p.wait_for_selector("text=Portada cambiada"); p.click("[data-a=menu] >> nth=0"); assert p.locator(".op-tapa button").all_inner_texts() == ["Cambiar foto", "Recortar", "Buscar portada"] and p.is_visible("text=Volver a la portada original")
+    p.click("[data-a=recorta]"); p.click(".rec .si"); p.wait_for_selector("text=Portada cambiada"); assert p.locator(".file .tapa img").count() == 1
+
+
+def test_la_franja_del_reloj_sigue_al_lector(ctx, web):
+    p = digitales(ctx, web, 2); que = lambda: p.evaluate("[document.querySelector('meta[name=theme-color]').content,document.documentElement.style.backgroundColor]"); p.click(".leer >> nth=0"); p.wait_for_selector(".rtext"); fondo = p.evaluate("getComputedStyle(document.querySelector('#reader')).backgroundColor"); assert que() == [fondo, fondo]
+    p.click("[data-r=flip]"); otro = p.evaluate("getComputedStyle(document.querySelector('#reader')).backgroundColor"); assert otro != fondo and que() == [otro, otro]; p.click("[data-r=close]"); p.wait_for_selector(".file"); assert que() == ["#1f3547", ""] and p.is_visible("header h1")
+
+
+def test_leer_sin_barras(ctx, web):
+    p = digitales(ctx, web, 2); bar = lambda: p.is_visible(".rbot"); alto = lambda: p.evaluate("document.querySelector('.rwin').clientHeight"); c = lambda: p.mouse.click(195, 350); p.click(".leer >> nth=0"); p.wait_for_selector(".rtext"); a = alto(); assert bar()
+    p.click("[data-r=look]"); p.click("[data-k=bars][data-v=tap]"); p.wait_for_selector("text=Toca el centro"); assert not bar() and not p.is_visible(".rsheet"); p.wait_for_timeout(200); b = alto(); assert b > a + 40
+    c(); assert bar(); p.wait_for_timeout(200); assert alto() == b; c(); assert not bar(); c(); p.mouse.click(370, 350); assert not bar(); p.keyboard.press("Tab"); assert bar(); p.click("[data-r=close]")
+    p.reload(); p.click(".leer >> nth=0"); p.wait_for_selector(".rtext"); assert bar(); p.keyboard.press("ArrowRight"); assert not bar(); c(); p.click("[data-r=look]"); p.click("[data-k=bars][data-v=always]"); assert bar(); p.wait_for_timeout(200); assert abs(alto() - a) <= 2
+
+
+def test_con_el_dedo_el_centro_oculta_las_barras(ctx, web):
+    t = ctx.browser.new_context(has_touch=True, is_mobile=True, viewport=dict(width=390, height=800), service_workers="block")
+    try:
+        p = digitales(t, web, 2); p.tap(".leer >> nth=0"); p.wait_for_selector(".rtext"); p.touchscreen.tap(195, 350); p.wait_for_selector(".rbot", state="hidden"); p.tap("text=Dejarlas fijas"); p.wait_for_selector(".rbot"); p.touchscreen.tap(195, 350); p.touchscreen.tap(195, 350); p.wait_for_selector(".rbot")
+    finally: t.close()

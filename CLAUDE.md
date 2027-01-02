@@ -25,6 +25,7 @@
 - **Vistas iguales en papel y digital:** lo común (tramos, estantería, ficha al señalar) está en `vistas.js`, y los estilos en `estilo.css`, que `digital/` también carga, antes que `style.css` y `union.css`. Un cambio de aspecto se hace ahí, no dos veces.
 - **Botones de vista** (`Vistas.boton()`): en el móvil solo se ve el dibujo; el nombre sigue para quien usa lector de pantalla. Orden, «Seleccionar» y vistas caben en una línea a 375 px.
 - **Cerrar deslizando** (`Vistas.desliza()`): pasa por `cierra()`, así que pregunta si hay cambios sin guardar.
+- **Leer sin barras** (`LOOK.bars`, `tapBars()`): al tocar, la barra sale por encima y no recoloca el texto. Al abrir un libro se ve hasta pasar la primera página. `strip()` pone la franja del reloj del color de la página.
 - **Cabecera:** la misma en papel y digital: mismas clases y estilos en `estilo.css`, con el menú ⋯. Una prueba compara las medidas.
 - **Título de un documento** (`Datos.tituloDe()`): `titulo` y `autor` si se pusieron a mano; si no, del nombre. En un PDF solo se separa el autor si parece una persona (`persona()`). El nombre del fichero no se toca: con él se reconoce en las copias.
 - **Recorte:** `recorte.js`, común a papel y digital. Propone las esquinas solo si el fondo es liso.

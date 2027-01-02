@@ -84,12 +84,14 @@ async function settleIn() {
 const menu = $('#menu'), shutTop = '<button class="rbtn" data-a="end" aria-label="Cerrar">' + mark.x + '</button>'; function openMenu(id) {
   endFind(); const f = FILES.find(f => f.id === id); if (!f) return; const cats = catsOf(), going = f.done && f.done < 100, free = SHOP && f.free ? FREE.find(b => b.id === f.free) : null, book = PAPER.find(b => Datos.ficheroDe(b, [f])), about = book?.sinopsis || free?.about || '', day = t => new Date(t).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
   const facts = [['Tipo', KIND(f)], ['Tamaño', sizeOf(f.size)], ['Año', free?.year], ['Marcadores', f.marks?.length], ['Añadido', f.added ? day(f.added) : ''], ['Abierto', f.place || f.done ? day(f.opened) : '']].filter(x => x[1]);
-  menu.innerHTML = `<div class="top">${f.thumb ? `<button class="cara" aria-label="Ampliar la portada">${tapa(f)}</button>` : `<span class="cara">${tapa(f)}</span>`}<div><h2>${esc(twoOf(f)[0])}</h2>${twoOf(f)[1] ? `<p class="soft">${esc(twoOf(f)[1])}</p>` : ''}<p class="soft">${progress(f)}${going ? ' leído' : ''}</p></div>${shutTop}</div>
+  const link = (a, x) => `<button class="enl" data-a="${a}" data-id="${f.id}">${x}</button>`;
+  menu.innerHTML = `<div class="top ficha-c"><div class="lado-f">${f.thumb ? `<button class="cara" aria-label="Ampliar la portada">${tapa(f)}</button>` : `<span class="cara">${tapa(f)}</span>`}</div><div class="datos-c"><h2>${esc(twoOf(f)[0])}</h2>${twoOf(f)[1] ? `<p>${esc(twoOf(f)[1])}</p>` : ''}<p class="res">${progress(f)}${going ? ' leído' : ''}</p>
+  <div class="op-tapa">${link('tapa', f.thumb ? 'Cambiar foto' : 'Poner foto')}${f.propia && f.thumb ? link('recorta', 'Recortar') : ''}${link('busca', 'Buscar portada')}</div></div>${shutTop}</div>
   <div class="ficha-d"><button class="main" data-a="read" data-id="${f.id}">${mark.book}${going ? 'Seguir leyendo' : 'Leer'}</button><button data-a="${f.done >= 100 ? 'sinleer' : 'leido'}" data-id="${f.id}">${f.done >= 100 ? 'Marcar por leer' : 'Marcar como leído'}</button></div>${f.leidoEl || f.done >= 100 ? `<label class="fleido">Leído el <input type="date" id="m-read" value="${esc(f.leidoEl || '')}" max="${today()}"></label>` : ''}
   ${about ? `<div><b>Sinopsis</b><p class="sinopsis">${esc(about)}</p></div>` : ''}${book ? `<a class="btn" href="../#libro-${esc(book.id)}">También lo tienes en papel</a>` : ''}
   <dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
   <form class="put" data-id="${f.id}"><b>Categoría</b><div class="cats wrap">${cats.map(c => chip(f.cat === c, c, `type="button" data-c="put" data-v="${esc(c)}"`)).join('')}${f.cat ? '<button type="button" data-c="put" data-v="">Ninguna</button>' : ''}</div><div class="line"><input type="text" id="m-cat" maxlength="40" placeholder="Nueva categoría" aria-label="Nueva categoría" autocomplete="off"><button>Añadir</button></div></form>
-  <div class="acting">${[['titulo', 'pen', 'Cambiar título y autor'], ['tapa', 'photo', 'Cambiar la portada'], ['busca', 'find', 'Buscar portada'], ...(f.propia ? [['tapa0', 'back', 'Volver a la portada original']] : []), ['export', 'out', 'Exportar'], ['del', 'bin', 'Quitar de la biblioteca']].map(([a, i, t]) => `<button data-a="${a}" data-id="${f.id}">${mark[i]}${t}</button>`).join('')}</div>`; if (!menu.open) menu.showModal(); menu.scrollTop = 0; const day1 = $('#m-read'); if (day1) day1.onchange = () => { if (/^\d{4}-\d\d-\d\d$/.test(day1.value)) f.leidoEl = day1.value; else delete f.leidoEl; saveMeta(f); };
+  <div class="acting">${[['titulo', 'pen', 'Cambiar título y autor'], ...(f.propia ? [['tapa0', 'back', 'Volver a la portada original']] : []), ['export', 'out', 'Exportar'], ['del', 'bin', 'Quitar de la biblioteca']].map(([a, i, t]) => `<button data-a="${a}" data-id="${f.id}">${mark[i]}${t}</button>`).join('')}</div>`; if (!menu.open) menu.showModal(); menu.scrollTop = 0; const day1 = $('#m-read'); if (day1) day1.onchange = () => { if (/^\d{4}-\d\d-\d\d$/.test(day1.value)) f.leidoEl = day1.value; else delete f.leidoEl; saveMeta(f); };
 }
 menu.addEventListener('click', ev => { const b = ev.target.closest('button.cara'); if (b) Vistas.amplia(b, menu.querySelector('h2').textContent); });
 // leidoEl: the day it was finished, for the yearly summary on paper's page
@@ -119,6 +121,7 @@ function findCover(id) {
 }
 menu.addEventListener('close', () => { if (!menu.open) endFind(); });
 addEventListener('paste', ev => { const x = [...(ev.clipboardData?.files || [])].find(x => /^image\//.test(x.type)); if (pegar && x) { ev.preventDefault(); pegar(x); } });
+async function cropCover(id) { const f = FILES.find(x => x.id === id); if (!f?.thumb) return; tapaDe = id; newCover(await (await fetch(f.thumb)).blob()); }
 async function firstCover(id) {
   const f = FILES.find(x => x.id === id); if (!f) return; let doc; busy('Recuperando la portada…');
   try { const buf = await load(f); if (!buf) throw new Problem('El navegador ha borrado este fichero.'); doc = await readDoc(f.name, buf, again => { busy(''); return askPassword(f.name, again); }, f.ext); delete f.thumb; delete f.wide; delete f.propia; await cover(f, doc); f.portadaEl = Date.now(); saveMeta(f); shelf(); toast('Vuelve a tener su portada original.'); }
@@ -340,7 +343,7 @@ function askPassword(name, again, inside = document.body) {
 }
 
 // ---------- The reader ----------
-const LOOK = { size: 19, face: 'serif', tone: 'auto', gap: 'normal', mode: 'pages', cols: 'two', sheets: WIDE.matches ? 'scroll' : 'pages' };
+const LOOK = { size: 19, face: 'serif', tone: 'auto', gap: 'normal', mode: 'pages', cols: 'two', bars: 'always', sheets: WIDE.matches ? 'scroll' : 'pages' };
 try { Object.assign(LOOK, JSON.parse(localStorage.getItem('visor-look') || '{}')); } catch { /* the usual look */ }
 const lookSaved = () => { try { localStorage.setItem('visor-look', JSON.stringify(LOOK)); } catch { /* until the app is closed */ } };
 const isDark = () => LOOK.tone === 'night' || (LOOK.tone === 'auto' && (root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches));
@@ -359,12 +362,14 @@ async function openFile(m) {
   else if (doc.text && !m.view && !WIDE.matches && doc.pages.size(0).h > doc.pages.size(0).w) {       // on a phone, a book in PDF opens as text; a worksheet or slides, as they are
     const x = await getText().catch(() => []); if (R?.doc !== doc) return; if (doc.pages.n > 4 && wordCountOf(x) > doc.pages.n * 120) { R.view = m.view = 'text'; toast('En texto, para cambiar la letra con A− y A+. Página muestra el original.'); } else { m.view = 'page'; if (R.scan) toast('Este PDF son imágenes. Se puede leer su texto para cambiar la letra.', 'Leer texto', () => { if (R?.m === m) askOcr(); }); } saveMeta(m);
   }
-  if (R?.doc === doc) show();
+  if (R?.doc === doc) { R.peek = true; show(); R.peekAt = win()?.scrollTop || 0; }       // on opening, the bar is there until the first page is turned
 }
 function closeFile() {
-  openFile.n = (openFile.n || 0) + 1; if (!R) return; R.stopOcr?.(); keepPlace(true); eye.disconnect(); near?.disconnect(); for (const c of R.cache.values()) c.canvas.width = 0; R.doc.close(); R = null; el.hidden = true; el.innerHTML = ''; root.classList.remove('reads'); for (const e of [$('#shelf'), $('header')]) e.inert = false; shelf();
+  openFile.n = (openFile.n || 0) + 1; if (!R) return; R.stopOcr?.(); keepPlace(true); eye.disconnect(); near?.disconnect(); for (const c of R.cache.values()) c.canvas.width = 0; R.doc.close(); R = null; strip(''); el.hidden = true; el.innerHTML = ''; root.classList.remove('reads'); for (const e of [$('#shelf'), $('header')]) e.inert = false; shelf();
 }
-const dress = () => { el.dataset.tone = LOOK.tone; el.dataset.face = LOOK.face; el.dataset.gap = LOOK.gap; el.dataset.mode = LOOK.mode; el.toggleAttribute('data-dark', isDark()); el.style.setProperty('--rs', LOOK.size + 'px'); };
+const dress = () => { el.dataset.tone = LOOK.tone; el.dataset.face = LOOK.face; el.dataset.gap = LOOK.gap; el.dataset.mode = LOOK.mode; el.toggleAttribute('data-dark', isDark()); bars(); el.style.setProperty('--rs', LOOK.size + 'px'); strip(getComputedStyle(el).backgroundColor); };
+// The strip behind the clock takes the colour of the page while reading. Some phones look at theme-color and others at the page behind
+const TOP = $('meta[name=theme-color]'), BLUE = TOP?.content || ''; function strip(c) { if (TOP) TOP.content = c || BLUE; root.style.backgroundColor = document.body.style.backgroundColor = c || ''; }
 function show() {
   eye.disconnect(); near?.disconnect(); q('.hold').innerHTML = sheets() ? `<div class="pwin ${paged() ? 'one' : 'all'} ${R.doc.image ? 'kimg' : ''}" tabindex="-1"><div class="stage"></div></div>` : '<div class="rwin" tabindex="-1"><article class="rtext"></article></div>';
   dress(); if (sheets()) lay(); else part(); eye.observe(win()); win().focus({ preventScroll: true });
@@ -520,9 +525,14 @@ function panel(which) {
   const sh = sheets(), chips = (k, l, o) => `<div class="chips" role="group" aria-label="${l}"><span>${l}</span>${o.map(([v, t]) => `<button data-r="set" data-k="${k}" data-v="${v}" aria-pressed="${LOOK[k] === v}">${t}</button>`).join('')}</div>`, n = sh ? R.doc.pages.n : paged() ? R.pages : 1, i = sh ? R.sheet : R.page;
   const phone = Math.min(screen.width, screen.height) < 500;
   e.innerHTML = `<div class="rsheet r-${which}" role="dialog" aria-label="${which === 'parts' ? 'Índice y buscador' : 'Más opciones'}"><div class="top"><h2>${which === 'parts' ? 'Índice y buscador' : 'Más opciones'}</h2><button class="rbtn" data-r="shut" aria-label="Cerrar">${mark.x}</button></div>${which === 'parts' ? `${R.doc.image && !R.x ? '' : `<label>Buscar<input id="r-q" type="search" value="${esc(R.q)}" placeholder="Una palabra o una frase" autocomplete="off"></label>`}${n > 1 ? `<label class="rpage"><output>Página ${i + 1} de ${n}</output><input type="range" min="1" max="${n}" value="${i + 1}"></label>` : ''}<div class="rlist"></div>${R.doc.image ? '' : '<button data-r="restart">Empezar desde el principio</button>'}`
-    : `${chips('tone', 'Color', [['white', 'Claro'], ['paper', 'Papel'], ['night', 'Oscuro'], ['auto', 'Automático']])}${chips(sh ? 'sheets' : 'mode', 'Moverse', [['pages', 'Pasar páginas'], ['scroll', 'Ir bajando']])}${!sh && paged() && win().clientWidth >= 900 ? chips('cols', 'Páginas a la vista', [['one', 'Una'], ['two', 'Dos']]) : ''}${sh ? '' : chips('face', 'Letra', [['serif', 'De libro'], ['sans', 'Sencilla']]) + chips('gap', 'Espacio', [['normal', 'Normal'], ['wide', 'Amplio']])}${phone ? '<div class="chips" role="group" aria-label="Si algo tapa la pantalla"><span>Si algo tapa la pantalla</span><button data-r="room" data-t="16">Bajar inicio</button><button data-r="room" data-t="-16">Subir inicio</button><button data-r="room" data-b="12">Subir botones</button><button data-r="room" data-b="-12">Bajar botones</button></div>' : ''}<button data-r="home" class="xp">${mark.home}Ir al inicio</button><button data-r="export" class="xp">${mark.out}Exportar este documento</button>`}</div>`;
+    : `${chips('bars', 'Barras', [['always', 'Siempre'], ['tap', 'Ocultas']])}${chips('tone', 'Color', [['white', 'Claro'], ['paper', 'Papel'], ['night', 'Oscuro'], ['auto', 'Automático']])}${chips(sh ? 'sheets' : 'mode', 'Moverse', [['pages', 'Pasar páginas'], ['scroll', 'Ir bajando']])}${!sh && paged() && win().clientWidth >= 900 ? chips('cols', 'Páginas a la vista', [['one', 'Una'], ['two', 'Dos']]) : ''}${sh ? '' : chips('face', 'Letra', [['serif', 'De libro'], ['sans', 'Sencilla']]) + chips('gap', 'Espacio', [['normal', 'Normal'], ['wide', 'Amplio']])}${phone ? '<div class="chips" role="group" aria-label="Si algo tapa la pantalla"><span>Si algo tapa la pantalla</span><button data-r="room" data-t="16">Bajar inicio</button><button data-r="room" data-t="-16">Subir inicio</button><button data-r="room" data-b="12">Subir botones</button><button data-r="room" data-b="-12">Bajar botones</button></div>' : ''}<button data-r="home" class="xp">${mark.home}Ir al inicio</button><button data-r="export" class="xp">${mark.out}Exportar este documento</button>`}</div>`;
   if (which === 'parts') fillList(); if (!TOUCH.matches) e.querySelector('input,button')?.focus({ preventScroll: true });
 }
+// ----- Nothing but the page: the bar leaves, and comes back over the page with a touch in the middle, so that the text does not move -----
+function bars() { el.dataset.bars = LOOK.bars !== 'tap' ? '' : R?.peek ? 'peek' : 'none'; }
+function setBars(v, quiet) { if (!sheets()) where(); LOOK.bars = v; lookSaved(); R.peek = false; bars(); if (v === 'tap' && !quiet) toast('Toca el centro para ver las barras', 'Dejarlas fijas', () => { if (R) setBars('always'); }); }
+function tapBars() { if (LOOK.bars !== 'tap') { if (TOUCH.matches) setBars('tap'); return; } R.peek = !R.peek; R.peekAt = win().scrollTop; bars(); $('#toast').hidden = true; }
+const away = () => { if (R?.peek) { R.peek = false; bars(); } };
 const shut = () => { if (R.panel) panel(R.panel); };
 const leave = () => { location.hash = page === 'free' ? 'gratis' : ''; };
 const DO = {
@@ -532,7 +542,7 @@ const DO = {
   part: t => { shut(); goPart(+t.dataset.ch); }, sheet: t => { shut(); goSheet(+t.dataset.page); },
   hit: t => { const n = +t.dataset.n; shut(); if (sheets()) return goSheet(+t.dataset.page); goPart(+t.dataset.ch, false, n); const e = lines()[n]; e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 2500); },
   room: t => { if (t.dataset.t) Phone.drop(+t.dataset.t); else Phone.lift(+t.dataset.b); },
-  set: t => { const k = t.dataset.k; if (!sheets()) where(); LOOK[k] = t.dataset.v; lookSaved(); for (const b of t.parentNode.querySelectorAll('button')) b.setAttribute('aria-pressed', b === t); if (k === 'mode' || k === 'sheets') { R.zoom = 1; show(); if (k === 'sheets') goSheet(R.sheet); } else { dress(); if (k === 'tone') foot(); else settle(); } },
+  set: t => { const k = t.dataset.k; if (k === 'bars') { shut(); return setBars(t.dataset.v); } if (!sheets()) where(); LOOK[k] = t.dataset.v; lookSaved(); for (const b of t.parentNode.querySelectorAll('button')) b.setAttribute('aria-pressed', b === t); if (k === 'mode' || k === 'sheets') { R.zoom = 1; show(); if (k === 'sheets') goSheet(R.sheet); } else { dress(); if (k === 'tone') foot(); else settle(); } },
 };
 function bigger(by) { if (sheets()) return zoomTo(R.zoom * (by > 0 ? 1.3 : 1 / 1.3)); LOOK.size = clamp(LOOK.size + by * 2, 13, 37); lookSaved(); dress(); settle(); keepPlace(); }
 
@@ -542,8 +552,9 @@ let t0 = null, moved = 0, pinch = null, lastTap = 0;
 el.addEventListener('click', ev => {
   if (!R) return; const b = ev.target.closest('[data-r]'); if (b) return DO[b.dataset.r](b); if (ev.target.classList.contains('rpanel')) return shut();
   if (!ev.target.closest('.rwin,.pwin') || ev.target.closest('a') || moved || String(getSelection())) return; const x = ev.clientX / innerWidth, still = !sheets() || R.zoom <= 1;
-  if (paged() && still && (x < .3 || x > .7)) return turn(x < .3 ? -1 : 1);
-  if (sheets()) { const now = Date.now(), r = win().getBoundingClientRect(); if (now - lastTap < 350) { lastTap = 0; zoomTo(R.zoom > 1 ? 1 : 2.2, ev.clientX - r.left, ev.clientY - r.top); } else lastTap = now; }
+  if (paged() && still && (x < .3 || x > .7)) { away(); return turn(x < .3 ? -1 : 1); }
+  clearTimeout(R.one); if (!sheets()) return tapBars();
+  if (sheets()) { const now = Date.now(), r = win().getBoundingClientRect(); if (now - lastTap < 350) { lastTap = 0; zoomTo(R.zoom > 1 ? 1 : 2.2, ev.clientX - r.left, ev.clientY - r.top); } else { lastTap = now; const r1 = R; R.one = setTimeout(() => { if (R === r1) tapBars(); }, 360); } }
 });
 el.addEventListener('input', ev => {
   if (ev.target.id === 'r-q') { R.q = ev.target.value; clearTimeout(R.wait); R.wait = setTimeout(() => { if (R?.panel === 'parts') fillList(); }, 250); return; }
@@ -564,23 +575,23 @@ el.addEventListener('touchmove', ev => {
 const drop = ev => {
   if (pinch) { if (ev.touches.length > 1) return; const p = pinch; pinch = null; slide(false); if (p.k !== 1) { const z = R.zoom * p.k; zoomTo(z, p.x, p.y); } setTimeout(() => { moved = 0; }, 60); return; }
   if (!t0) return; const { dx = 0, at, on, free, start, end } = t0; t0 = null;
-  if (on) { const far = free ? Math.abs(dx) > R.w * .22 || (Math.abs(dx) > 30 && Date.now() - at < 300) : Math.abs(dx) > 70 && (dx > 0 ? start : end); if (far && ev.type === 'touchend') turn(dx < 0 ? 1 : -1); else if (free) slide(true); } setTimeout(() => { moved = 0; }, 60);
+  if (on) { const far = free ? Math.abs(dx) > R.w * .22 || (Math.abs(dx) > 30 && Date.now() - at < 300) : Math.abs(dx) > 70 && (dx > 0 ? start : end); if (far && ev.type === 'touchend') { away(); turn(dx < 0 ? 1 : -1); } else if (free) slide(true); } setTimeout(() => { moved = 0; }, 60);
 };
 el.addEventListener('touchend', drop); el.addEventListener('touchcancel', drop);
 for (const k of ['gesturestart', 'gesturechange']) el.addEventListener(k, ev => { if (R && sheets()) ev.preventDefault(); });
 el.addEventListener('wheel', ev => { if (!R || !sheets() || !(ev.ctrlKey || ev.metaKey) || !ev.target.closest('.pwin')) return; ev.preventDefault(); const r = win().getBoundingClientRect(); zoomTo(R.zoom * Math.exp(-ev.deltaY / 250), ev.clientX - r.left, ev.clientY - r.top); }, { passive: false });
 el.addEventListener('scroll', ev => {
-  if (!R || !ev.target.matches?.('.rwin,.pwin')) return; if (!sheets() && paged()) { ev.target.scrollLeft = ev.target.scrollTop = 0; return; } if (paged()) return;
+  if (!R || !ev.target.matches?.('.rwin,.pwin')) return; if (!sheets() && paged()) { ev.target.scrollLeft = ev.target.scrollTop = 0; return; } if (paged()) return; if (R.peek && Math.abs(ev.target.scrollTop - R.peekAt) > 60) away();
   if (sheets()) { const y = ev.target.scrollTop + ev.target.clientHeight * .4, bs = boxes(); let lo = 0, hi = bs.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (bs[m].offsetTop <= y) lo = m; else hi = m - 1; } if (lo !== R.sheet) { R.sheet = lo; foot(); } }
   clearTimeout(R.still); R.still = setTimeout(() => { if (R && win() && !paged()) { where(); foot(); keepPlace(); } }, 150);
 }, true);
 el.addEventListener('load', ev => { if (R && ev.target.tagName === 'IMG' && !sheets()) { clearTimeout(R.pic); R.pic = setTimeout(() => { if (R && !sheets()) settle(); }, 60); } }, true);
 addEventListener('keydown', ev => {
-  if (!R || out.open || tuning.open || ev.altKey || ev.target.closest?.('.ask')) return; const k = ev.key;
+  if (!R || out.open || tuning.open || ev.altKey || ev.target.closest?.('.ask')) return; const k = ev.key; if (k === 'Tab' && el.dataset.bars === 'none') { R.peek = true; bars(); }
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'f') { ev.preventDefault(); if (R.panel !== 'parts') panel('parts'); q('#r-q')?.focus(); return; }
   if (ev.ctrlKey || ev.metaKey) return; if (k === 'Escape') { if (R.panel) shut(); else leave(); return; } if (R.panel || ev.target.matches?.('input') || (k === ' ' && ev.target.closest?.('button'))) return;
   if (k === '+' || k === '-') return bigger(k === '+' ? 1 : -1); const side = { ArrowRight: 1, ArrowLeft: -1 }[k], by = side || { PageDown: 1, ' ': ev.shiftKey ? -1 : 1, PageUp: -1 }[k];
-  if (!by) { if (!paged()) { if (k === 'ArrowDown' || k === 'ArrowUp') { ev.preventDefault(); win().scrollBy(0, k === 'ArrowDown' ? 60 : -60); } } return; } ev.preventDefault(); if (side && !paged()) { if (sheets()) goSheet(R.sheet + by); else goPart(R.ch + by); } else turn(by);
+  if (!by) { if (!paged()) { if (k === 'ArrowDown' || k === 'ArrowUp') { ev.preventDefault(); win().scrollBy(0, k === 'ArrowDown' ? 60 : -60); } } return; } ev.preventDefault(); if (side && !paged()) { if (sheets()) goSheet(R.sheet + by); else goPart(R.ch + by); } else { away(); turn(by); }
 });
 document.addEventListener('visibilitychange', () => { if (R && document.hidden) keepPlace(true); });
 for (const m of [matchMedia('(prefers-color-scheme:dark)')]) m.addEventListener('change', () => { if (R) { dress(); foot(); } });
@@ -589,7 +600,7 @@ new MutationObserver(() => { if (R) { dress(); foot(); } }).observe(root, { attr
 // ---------- Start ----------
 const verEn = v => { vista = v; try { localStorage.setItem(LISTA, v); } catch { /* only now */ } shelf(); $(`[data-a=${v}]`)?.focus({ preventScroll: true }); };
 Vistas.globo($('#shelf'), b => { const f = FILES.find(x => x.id === b.dataset.id); return f ? `${tapa(f)}<div><b>${esc(twoOf(f)[0])}</b>${twoOf(f)[1] ? `<span>${esc(twoOf(f)[1])}</span>` : ''}<small>${esc([KIND(f), f.cat].filter(Boolean).join(', '))}</small><small><i class="punto ${estadoDe(f)}"></i>${progress(f)}</small></div>` : ''; });
-const ADO = { tapa: id => { tapaDe = id; $('#tapa').click(); }, tapa0: firstCover, busca: findCover, titulo: editTitle, elegir: () => pickMode(!picked), todos: pickAll, cambiar: editPicked, sacar: exportPicked, quitar: () => { const ids = [...picked]; if (confirm(`Se quitarán ${docsN(ids.length)} de este dispositivo. ¿Seguir?`)) { picked = null; remove(...ids); } }, fichas: () => verEn('fichas'), lista: () => verEn('lista'), estanteria: () => verEn('estanteria'), estado: k => { est = k; shelf(); $(`[data-a=estado][data-id="${k}"]`)?.focus({ preventScroll: true }); }, limpia: () => { est = cat = filter = ''; shelf(); }, leido: id => setDone(id, 100), sinleer: id => setDone(id, 0), settings: openSettings, guia: () => { location.href = '../guia.html'; }, tema: () => setLook({ tema: { claro: 'oscuro', oscuro: 'auto' }[Datos.prefs().tema] || 'claro' }), letra: () => setLook({ letra: Datos.prefs().letra === 'grande' ? 'normal' : 'grande' }), comparte: shareApp, luego: () => { Datos.pref({ luego: Date.now() + 3 * 864e5 }); shelf(); }, pick: () => pickFile(''), recover: () => { location.href = '../copia.html#importar'; }, backup: () => { location.href = '../copia.html'; }, export: startExport, read: id => { location.hash = 'doc-' + id; }, mine: () => { location.hash = ''; }, free: () => { location.hash = 'gratis'; }, get: getFree, kind: k => { look.kind = k; shelf(); const c = [...document.querySelectorAll('.cats [data-a=kind]')].find(b => b.dataset.id === k); c?.focus({ preventScroll: true }); c?.scrollIntoView({ block: 'nearest', inline: 'center' }); if ($('.tabs').getBoundingClientRect().top < 0) scrollTo(0, 0); }, cat: c => { c = c === '-none-' ? NONE : c; cat = cat === c ? '' : c; shelf(); }, newcat: () => editCat(), editcat: editCat, menu: openMenu, del: id => remove(id), end: () => {} };
+const ADO = { tapa: id => { tapaDe = id; $('#tapa').click(); }, tapa0: firstCover, busca: findCover, recorta: cropCover, titulo: editTitle, elegir: () => pickMode(!picked), todos: pickAll, cambiar: editPicked, sacar: exportPicked, quitar: () => { const ids = [...picked]; if (confirm(`Se quitarán ${docsN(ids.length)} de este dispositivo. ¿Seguir?`)) { picked = null; remove(...ids); } }, fichas: () => verEn('fichas'), lista: () => verEn('lista'), estanteria: () => verEn('estanteria'), estado: k => { est = k; shelf(); $(`[data-a=estado][data-id="${k}"]`)?.focus({ preventScroll: true }); }, limpia: () => { est = cat = filter = ''; shelf(); }, leido: id => setDone(id, 100), sinleer: id => setDone(id, 0), settings: openSettings, guia: () => { location.href = '../guia.html'; }, tema: () => setLook({ tema: { claro: 'oscuro', oscuro: 'auto' }[Datos.prefs().tema] || 'claro' }), letra: () => setLook({ letra: Datos.prefs().letra === 'grande' ? 'normal' : 'grande' }), comparte: shareApp, luego: () => { Datos.pref({ luego: Date.now() + 3 * 864e5 }); shelf(); }, pick: () => pickFile(''), recover: () => { location.href = '../copia.html#importar'; }, backup: () => { location.href = '../copia.html'; }, export: startExport, read: id => { location.hash = 'doc-' + id; }, mine: () => { location.hash = ''; }, free: () => { location.hash = 'gratis'; }, get: getFree, kind: k => { look.kind = k; shelf(); const c = [...document.querySelectorAll('.cats [data-a=kind]')].find(b => b.dataset.id === k); c?.focus({ preventScroll: true }); c?.scrollIntoView({ block: 'nearest', inline: 'center' }); if ($('.tabs').getBoundingClientRect().top < 0) scrollTo(0, 0); }, cat: c => { c = c === '-none-' ? NONE : c; cat = cat === c ? '' : c; shelf(); }, newcat: () => editCat(), editcat: editCat, menu: openMenu, del: id => remove(id), end: () => {} };
 for (const e of [$('#shelf'), $('header'), $('#selB')]) e.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (b?.classList.contains('lomo') ? Vistas.toque(b) : Vistas.esconde()) return; if (b?.closest('#mas')) openMore(false); if (b) ADO[b.dataset.a](b.dataset.id); });
 Vistas.desliza(menu, menu, () => menu.close()); Vistas.desliza(tuning, tuning, () => tuning.close());
 for (const d of [menu, tuning]) d.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (b || ev.target === d) d.close(); if (b) ADO[b.dataset.a](b.dataset.id); });

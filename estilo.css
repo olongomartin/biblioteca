@@ -267,7 +267,7 @@ header{position:sticky;top:var(--sube,0px);z-index:21}
 .tramo{min-width:var(--m,0)}@media(max-width:560px){.tramo{min-width:min(var(--m,0px),calc(50% - 8px))}}
 /* La ficha de un libro: la portada a un lado y, al otro, qué es y qué se puede hacer con ella */
 .ficha-c{position:relative}.ficha-c>.lado-f,.ficha-c .tapa{width:7.2rem}.ficha-c .datos-c{display:flex;flex-direction:column;min-height:10.8rem}.ficha-c h2{padding-right:2.6rem}.ficha-c .cerrar{position:absolute;top:6px;right:6px;margin:0}.ficha-c .res{font-size:.92rem}
-.op-tapa{display:flex;flex-wrap:wrap;gap:0 16px;margin-top:auto;padding-top:8px}.op-tapa .cambia-f>span{margin:0!important;font-size:inherit!important}.op-tapa .enl,.op-tapa .cambia-f{font-size:.92rem;min-height:2.2rem;padding:0;width:auto;margin:0;display:inline-flex;align-items:center;white-space:nowrap}
+.op-tapa{display:flex;flex-wrap:wrap;align-content:flex-end;gap:0 16px;margin-top:auto;padding-top:8px}.op-tapa .cambia-f>span{margin:0!important;font-size:inherit!important}.op-tapa .enl,.op-tapa .cambia-f{font-size:.92rem;min-height:2.2rem;padding:0;width:auto;margin:0;display:inline-flex;align-items:center;white-space:nowrap}
 @media(min-width:561px){.ficha-c{gap:22px}.ficha-c>.lado-f,.ficha-c .tapa{width:9.5rem}.ficha-c .tapa{font-size:.95rem}.ficha-c .datos-c{min-height:14.25rem}.ficha-c h2{font-size:1.8rem}}
 @media(max-width:560px){.seg.ancha{display:flex}.seg.ancha button{flex:1;padding:0}}
 /* Lecturas: las portadas del año */

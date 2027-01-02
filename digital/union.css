@@ -14,7 +14,7 @@ html[data-letra]{font-size:16px}
 .mia .tapa img{object-position:top}.tapa .lie{object-fit:contain!important;object-position:center!important;background:var(--papel2)}.tapa .track{position:absolute;inset:auto 0 0;z-index:1;border-radius:0;background:rgba(0,0,0,.4)}.tapa .track i{background:#e0aa3e}
 .leer{background:var(--laton);color:var(--laton-t);padding:0 1rem}.chip .ic{width:15px;height:15px}.pluma{display:inline-flex;align-items:center;gap:6px}.nueva{border-style:dashed}
 .sigue{display:flex;align-items:center;gap:10px;width:100%;min-height:2.6rem;margin:0 0 4px;padding:0 12px;border:0;border-radius:8px;background:var(--papel2);text-align:left;font-size:.95rem}.sigue span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sigue b{font-weight:600}.sigue small{color:var(--tinta2);font-size:.9rem}.sigue .ic{width:18px;height:18px;color:var(--laton)}
-#menu{overflow-y:auto}#menu>*{flex-shrink:0}#menu .top{gap:16px}#menu .cara{width:7.2rem;flex:none}dialog.amplia{padding:calc(64px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));background:rgba(12,10,7,.94);border-radius:0;flex-direction:row}#menu .tapa{font-size:.75rem;text-align:left}#menu h2{font:400 1.45rem/1.2 var(--serif);color:var(--tinta);hyphens:auto}
+#menu{overflow-y:auto}#menu>*{flex-shrink:0}#menu .top{gap:16px}#menu .cara{width:100%}#menu .ficha-c{align-items:flex-start;justify-content:flex-start}#menu .ficha-c>.rbtn{position:absolute;top:-6px;right:-6px}#menu .datos-c{flex:1;min-width:0}#menu .datos-c p{margin:4px 0 0;color:var(--tinta2)}dialog.amplia{padding:calc(64px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));background:rgba(12,10,7,.94);border-radius:0;flex-direction:row}#menu .tapa{text-align:left}#menu .lado-f{flex:none}#menu h2{font:400 1.45rem/1.2 var(--serif);color:var(--tinta);hyphens:auto}
 .ficha-d{display:flex;flex-wrap:wrap;gap:10px}.ficha-d button{flex:1 1 9rem;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:9px}#menu dl,#menu .sinopsis{margin:0}#menu .sinopsis{margin-top:4px}
 @media(hover:hover){.sigue:hover{background:var(--ficha)}}
 :is(dialog,.rsheet) .top>.rbtn:last-child .ic{width:34px;height:34px}.bar [data-r=close] .ic{width:28px;height:28px}
@@ -24,3 +24,6 @@ html[data-letra]{font-size:16px}
 #selB button:not(.enl){border-radius:9px}#selB .peligro{color:var(--red)}body.sel #shelf{padding-bottom:190px}body.sel #toast{bottom:calc(140px + var(--foot))}
 .menu button{min-height:0}.mia .aviso{margin:4px 0 10px}.mia .aviso .btn{padding:0 1rem}
 :is(.varios,.titular) .acts{margin-top:14px}
+#menu .ficha-c>.lado-f{flex:none;width:7.2rem}@media(min-width:561px){#menu .ficha-c>.lado-f{width:9.5rem}}#menu .op-tapa button{min-height:2.2rem}
+/* Solo la página: sin barras, y al tocar salen por encima para que el texto no se mueva */
+#reader:is([data-bars=none],[data-bars=peek]){padding-bottom:max(12px,var(--foot))}#reader[data-bars=none] .rbot{display:none}#reader[data-bars=peek] .rbot{position:absolute;inset:auto 0 0;z-index:1;box-shadow:0 -6px 22px #0005}#reader[data-bars=none]~#toast{bottom:calc(30px + var(--foot))}
