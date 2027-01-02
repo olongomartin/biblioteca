@@ -27,7 +27,7 @@ function normaliza(r){
   const p=txt(r.portada,r.cover), added=Number(r.added)||Date.now(), d=r.digital;
   return {
     id:/^(b|seed)-[\w-]+$/.test(r.id)?r.id:uid(),
-    titulo:txt(r.titulo,r.title)||'(Sin título)',autor:txt(r.autor,r.author),editorial:txt(r.editorial,r.publisher),coleccion:txt(r.coleccion,r.collection),edicion:txt(r.edicion),serie:txt(r.serie),tomo:num(r.tomo),
+    titulo:txt(r.titulo,r.title)||'(Sin título)',autor:sinRepe(txt(r.autor,r.author)),editorial:txt(r.editorial,r.publisher),coleccion:txt(r.coleccion,r.collection),edicion:txt(r.edicion),serie:txt(r.serie),tomo:num(r.tomo),
     anio:num(r.anio||r.year),primera:num(r.primera),paginas:num(r.paginas||r.pages),idioma:txt(r.idioma,r.language),
     generos:lista(r.generos||r.genre),temas:lista(r.temas||r.tags),sinopsis:txt(r.sinopsis,r.synopsis),
     estado:ESTADOS[r.estado]?r.estado:'porleer',valoracion:Math.max(0,Math.min(5,parseInt(r.valoracion||r.rating)||0)),
@@ -60,7 +60,10 @@ function completa(m,n){const l={...m};let cambia=false;if(provisional(l.titulo)&
 /* Los tomos que faltan en una serie, del 1 al más alto que se tiene */
 function faltan(libros,serie){const t=new Set(libros.filter(b=>b.estado!=='deseo'&&pal(b.serie)===pal(serie)).map(b=>b.tomo).filter(Boolean)),f=[];for(let i=1;i<Math.min(500,Math.max(0,...t));i++)if(!t.has(i))f.push(i);return f}
 /* Open Library trae a veces autores repetidos, «Puffin Puffin» */
-const autores=s=>{const l=String(s||'').split(',').map(x=>x.trim()).filter(Boolean),b=l.filter(x=>!/^(\S{3,}) \1$/i.test(x));return (b.length?b:l).join(', ')};
+const REPE=/^(\S{3,}) \1$/i;
+const autores=s=>{const l=String(s||'').split(',').map(x=>x.trim()).filter(Boolean),b=l.filter(x=>!REPE.test(x));return (b.length?b:l).join(', ')};
+/* Para lo ya guardado: si no hay repetidos, no toca ni una coma */
+const sinRepe=s=>s.split(',').some(x=>REPE.test(x.trim()))?autores(s):s;
 /* ISBN: todo a 13 cifras, comprobando la cifra de control */
 function isbn13(s){
   s=String(s||'').toUpperCase().replace(/[^0-9X]/g,'');
@@ -123,7 +126,10 @@ const conNota=(b,nota)=>nota&&nota.trim()?{...b,edicion:[b.edicion,nota.trim()].
 
 /* Un fichero se reconoce por nombre y tamaño: así casa también en otro dispositivo */
 const mismo=(a,b)=>!!a&&!!b&&a.name.normalize()===b.name.normalize()&&a.size===b.size;
-const tituloDe=f=>{const n=f.name.replace(/\.[^.]+$/,''),i=f.ext==='epub'||f.free?n.lastIndexOf(' - '):-1;return i>0?[n.slice(0,i),n.slice(i+3)]:[n,'']};
+/* ¿Parece el nombre de una persona? De 2 a 5 palabras con mayúscula, sin números y sin empezar por artículo */
+const persona=s=>{const w=s.trim().split(/\s+/);return w.length>1&&w.length<6&&!/^(el|la|los|las|lo|un|una|the|a|an|le|les)$/i.test(w[0])&&w.every((x,i)=>/^\p{Lu}[\p{L}.,'’-]*$/u.test(x)||i>0&&i<w.length-1&&/^(de|del|la|las|los|y|e|i|van|von|der|da|di|do|dos|le)$/.test(x))};
+/* [título, autor] de un documento: lo puesto a mano o, si no, lo que dice su nombre. En un PDF solo se separa si detrás del guion hay una persona */
+const tituloDe=f=>{if(f.titulo)return [f.titulo,f.autor||''];const n=f.name.replace(/\.[^.]+$/,'').normalize('NFC'),m=/^(.+) [-–—] (.+)$/.exec(n);return m&&(f.ext==='epub'||f.free||f.ext==='pdf'&&persona(m[2]))?[m[1].trim(),m[2].trim()]:[n,'']};
 const ficheroDe=(b,docs)=>b.digital?docs.find(f=>mismo(f,b.digital)):llano(b.titulo).length>3?docs.find(f=>llano(tituloDe(f)[0]).trim()===llano(b.titulo).trim()):undefined;
 
 /* Ajustes y memoria de lo borrado: una copia antigua no lo devuelve sin preguntar */

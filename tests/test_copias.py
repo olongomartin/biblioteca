@@ -640,3 +640,19 @@ def test_misma_cabecera_en_papel_y_digital(ctx, web, w):
     q = lambda l: [x for x in l if not x.startswith("A,")]; assert q(a) == q(b); pos = lambda l: [x.split(",")[1:5] for x in l if x.startswith("A,")]; assert pos(a) == pos(b) and len(pos(a)) == 4
     p.click("#menuBtn"); d.click("#menuBtn"); r = [x.evaluate("(r=>[r.x,r.y,r.width].map(Math.round))(document.querySelector('.menu').getBoundingClientRect())") for x in (p, d)]; assert r[0] == r[1]; assert d.evaluate("document.documentElement.scrollWidth<=innerWidth")
     d.click("text=Aspecto"); assert d.is_visible("#mas >> text=Claro") and d.evaluate("document.documentElement.dataset.tema") == "claro"; d.click("#mas >> text=Este dispositivo"); assert d.is_visible("#settings >> text=2 documentos") and not d.is_visible("#mas")
+
+
+def test_titulo_y_autor_de_un_pdf(ctx, web):
+    p = abre(ctx, web, [dict(id="b-1", titulo="Nemo", autor="Puffin Puffin, Gonzalo Hidalgo", sinopsis="s", added=1), dict(id="b-2", titulo="Rio", autor="Duran Duran", sinopsis="s", added=2), dict(id="b-3", titulo="Uno", autor="Pérez,Ana", sinopsis="s", added=3)]); p.reload(); p.wait_for_function("books.length===3")
+    assert p.evaluate("Object.fromEntries(books.map(b=>[b.titulo,b.autor]))") == {"Nemo": "Gonzalo Hidalgo", "Rio": "Duran Duran", "Uno": "Pérez,Ana"}
+    f = lambda n, e="pdf": p.evaluate("([n,e])=>Datos.tituloDe({name:n+'.'+e,ext:e})", [n, e])
+    assert f("El caso del faro - Ana María Ruiz Peña") == ["El caso del faro", "Ana María Ruiz Peña"] and f("A - B - J. R. de la Torre") == ["A - B", "J. R. de la Torre"]
+    for n in ["Factura - enero 2026", "Contrato - Anexo 2", "Manual - La Caldera", "Informe-Ana Ruiz", "Acta - Final"]: assert f(n) == [n, ""]
+    assert f("Nada - carmen", "epub") == ["Nada", "carmen"] and f("Nota - Ana Ruiz", "txt") == ["Nota - Ana Ruiz", ""]
+
+
+def test_cambiar_titulo_y_autor_y_viaja_en_la_copia(ctx, web):
+    p = digitales(ctx, web, 2); p.select_option("#order", "name"); p.click("[data-a=menu] >> nth=0"); p.click("[data-a=titulo]"); p.fill("#t-tit", "Zeta <b>"); p.fill("#t-aut", "Ana Ruiz"); p.click(".titular .main"); p.wait_for_selector("#menu h2 >> text=Zeta <b>"); p.click("#toast button"); p.wait_for_selector("#menu h2 >> text=Nemo 0")
+    p.click("[data-a=titulo]"); p.fill("#t-tit", "Zeta <b>"); p.fill("#t-aut", "Ana Ruiz"); p.click(".titular .main"); p.click("#menu .top [data-a=end]"); assert p.locator(".file h3").all_inner_texts() == ["Nemo 1 - Autor", "Zeta <b>"]; p.fill("#find", "ana ruiz"); assert p.locator(".file").count() == 1
+    p.goto(web + "copia.html"); j = p.evaluate("""async()=>{await Copia.relee();const {docs}=Copia.datos(),ids=new Set(docs.map(d=>d.id)),r=await Copia.crea(new Set(),ids,{vivo:()=>true,di(){}},true),T=await Copia.leeCopias([new File([r.blob||r],'c.zip')]);return T.digital.map(x=>[x.m.name,x.m.titulo||'',x.m.autor||''])}"""); assert ["Nemo 0 - Autor.txt", "Zeta <b>", "Ana Ruiz"] in j and ["Nemo 1 - Autor.txt", "", ""] in j
+    p.evaluate("""async()=>{const {docs}=Copia.datos(),m=docs.find(d=>d.titulo),{titulo,autor,...a}=m;await Copia.aplica({tipo:'digital',m,x:{m:{...a,done:50,mod:Date.now()+9}}})}"""); p.goto(web + "digital/"); p.wait_for_selector("text=Zeta <b>"); assert p.is_visible("text=50 %")

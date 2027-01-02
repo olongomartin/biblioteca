@@ -68,7 +68,7 @@ if(!v&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matche
 <script defer src="recorte.js"></script><script defer src="portadas.js"></script><script defer src="lote.js"></script>
 <script>
 'use strict';
-const VERSION='7.4';
+const VERSION='7.5';
 const {ESTADOS,uid,llano,plural,pide,SEGURA,lista,num,normaliza,separa,clave,isbn13,leeJSON}=Datos;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -191,7 +191,7 @@ function pintaLista(){
     <div class="pie"><button class="est ${b.estado}" data-cicla="${esc(b.id)}" aria-label="${b.estado==='deseo'?'Lo quiero. Tocar si ya lo tienes':`Estado: ${ESTADOS[b.estado]}. Tocar para cambiar`}">${ESTADOS[b.estado]}</button>${b.prestado?`<span>Lo tiene ${esc(b.prestado)}</span>`:b.valoracion?`<span aria-label="${b.valoracion} de 5">${'★'.repeat(b.valoracion)}</span>`:''}</div></li>`).join('')+'</ul>';
   else if(vista==='list')L.innerHTML=enLista(l);
   else{L.innerHTML=estanteria(l);Vistas.repite()}
-  const w=llano(busca).split(/\s+/).filter(Boolean),en=w.length?docs.filter(f=>{const t=llano(f.name+' '+(f.cat||''));return w.every(x=>t.includes(x))}).slice(0,12):[];
+  const w=llano(busca).split(/\s+/).filter(Boolean),en=w.length?docs.filter(f=>{const t=llano([f.name,f.titulo,f.autor,f.cat].join(' '));return w.every(x=>t.includes(x))}).slice(0,12):[];
   if(en.length)L.insertAdjacentHTML('beforeend','<section class="endig"><h2>En digital</h2><ul class="filas">'+en.map(filaDoc).join('')+'</ul></section>');
   cargaFotos(L);marca();
 }
